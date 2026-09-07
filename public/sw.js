@@ -1,18 +1,37 @@
-const CACHE_NAME = 'pos-cache-v2';
-const MASTER_API_PATTERNS = ['/products', '/customers', '/pricing', '/categories', '/warehouses'];
+const CACHE_NAME = "pos-cache-v2";
+const MASTER_API_PATTERNS = [
+    "/products",
+    "/customers",
+    "/pricing",
+    "/categories",
+    "/warehouses",
+];
 
-self.addEventListener('install', (event) => {
+self.addEventListener("install", (event) => {
     self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener("activate", (event) => {
     event.waitUntil(
-        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+        caches
+            .keys()
+            .then((keys) =>
+                Promise.all(
+                    keys
+                        .filter((k) => k !== CACHE_NAME)
+                        .map((k) => caches.delete(k)),
+                ),
+            ),
     );
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener("fetch", (event) => {
     const url = new URL(event.request.url);
+
+    // Don't intercept cross-origin requests (e.g. Google Fonts) — let the browser handle those directly
+    if (url.origin !== self.location.origin) {
+        return;
+    }
 
     // Cache-first for master data API
     if (MASTER_API_PATTERNS.some((p) => url.pathname.includes(p))) {
@@ -23,25 +42,30 @@ self.addEventListener('fetch', (event) => {
                         cache.put(event.request, response.clone());
                         return response;
                     })
-                    .catch(() => cache.match(event.request))
-            )
+                    .catch(() => cache.match(event.request)),
+            ),
         );
         return;
     }
 
     // Network-first for transaction API
-    if (url.pathname.includes('/transactions/')) {
+    if (url.pathname.includes("/transactions/")) {
         event.respondWith(
-            fetch(event.request).catch(() => new Response(JSON.stringify({ offline: true }), {
-                status: 503,
-                headers: { 'Content-Type': 'application/json' },
-            }))
+            fetch(event.request).catch(
+                () =>
+                    new Response(JSON.stringify({ offline: true }), {
+                        status: 503,
+                        headers: { "Content-Type": "application/json" },
+                    }),
+            ),
         );
         return;
     }
 
     // Cache-first for static assets
     event.respondWith(
-        caches.match(event.request).then((cached) => cached || fetch(event.request))
+        caches
+            .match(event.request)
+            .then((cached) => cached || fetch(event.request)),
     );
 });

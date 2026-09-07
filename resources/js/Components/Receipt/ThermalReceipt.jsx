@@ -90,9 +90,17 @@ export default function ThermalReceipt({
 
     return (
         <div
-            className="thermal-receipt font-mono text-xs leading-tight"
-            style={{ width: "80mm", padding: "4mm" }}
+            className="thermal-receipt font-mono text-sm leading-tight font-bold"
+            style={{ width: "80mm", padding: "2mm" }}
         >
+            {/* Logo */}
+            <div className="flex justify-center mb-2">
+                <img 
+                    src="/images/idm-putih.jpeg" 
+                    alt="Logo" 
+                    className="h-12 object-contain grayscale"
+                />
+            </div>
             {/* Store Header */}
             <div className="text-center mb-2">
                 <p className="text-sm font-bold">{storeName}</p>
@@ -247,8 +255,8 @@ export default function ThermalReceipt({
                     .thermal-receipt {
                         width: 80mm !important;
                         margin: 0 !important;
-                        padding: 2mm !important;
-                        font-size: 10pt !important;
+                        padding: 0 !important;
+                        font-size: 12pt !important;
                     }
                     @page {
                         size: 80mm auto;
@@ -315,8 +323,8 @@ export function ThermalReceipt58mm({
 
     return (
         <div
-            className="thermal-receipt-58 font-mono text-xs"
-            style={{ width: "58mm", padding: "2mm" }}
+            className="thermal-receipt-58 font-mono text-sm leading-tight"
+            style={{ width: "58mm", padding: "1mm" }}
         >
             <div className="text-center">
                 <p className="font-bold">{storeName}</p>
@@ -429,7 +437,8 @@ export function ThermalReceipt58mm({
                 @media print {
                     .thermal-receipt-58 {
                         width: 58mm !important;
-                        font-size: 9pt !important;
+                        padding: 0 !important;
+                        font-size: 11pt !important;
                     }
                     @page { size: 58mm auto; margin: 0; }
                 }

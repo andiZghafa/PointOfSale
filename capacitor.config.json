@@ -1,0 +1,10 @@
+{
+  "appId": "com.posku.app",
+  "appName": "POSku",
+  "webDir": "resources/capacitor-shell",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "http://localhost:8000",
+    "cleartext": true
+  }
+}
