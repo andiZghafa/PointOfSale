@@ -161,6 +161,7 @@
             "dashboard": "Dashboard",
             "categories": "Categories",
             "products": "Products",
+            "productMapping": "POS Product Mapping",
             "customers": "Customers",
             "suppliers": "Suppliers",
             "transactions": "Transactions",

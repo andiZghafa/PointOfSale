@@ -98,7 +98,7 @@ export default function ShippingLabel({ transaction, store = {} }) {
                     {/* Header Section */}
                     <div className="grid grid-cols-[1fr,auto] gap-4 border-b-2 border-dashed border-slate-200 pb-4 mb-4">
                         <div className="flex items-center gap-4">
-                            <div className="w-16 h-16 bg-slate-50 rounded-xl flex items-center justify-center p-2 border border-slate-100 flex-shrink-0">
+                            <div className="h-16 w-40 flex-shrink-0 rounded-xl border border-slate-100 bg-slate-50 p-2 flex items-center justify-center">
                                 {storeLogo ? (
                                     <img src={storeLogo} alt={storeName} className="max-w-full max-h-full object-contain" />
                                 ) : (

@@ -13,8 +13,6 @@ use App\Models\Warehouse;
 use App\Services\CashierShiftService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PosApiTest extends TestCase
@@ -22,8 +20,11 @@ class PosApiTest extends TestCase
     use RefreshDatabase;
 
     private User $cashier;
+
     private Warehouse $warehouse;
+
     private Category $category;
+
     private Product $product;
 
     protected function setUp(): void
@@ -81,6 +82,25 @@ class PosApiTest extends TestCase
         $this->getJson('/api/v1/pos/shift')
             ->assertOk()
             ->assertJsonPath('data.shift', null);
+    }
+
+    public function test_products_use_cashier_assigned_warehouse_before_shift_is_opened(): void
+    {
+        $this->cashier->update(['warehouse_id' => $this->warehouse->id]);
+        $this->product->warehouses()->updateExistingPivot($this->warehouse->id, [
+            'is_sellable' => false,
+        ]);
+
+        $this->getJson('/api/v1/pos/products')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_unassigned_cashier_cannot_access_global_products(): void
+    {
+        $this->getJson('/api/v1/pos/products')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_open_shift_creates_shift(): void
@@ -228,6 +248,42 @@ class PosApiTest extends TestCase
         $this->assertDatabaseCount('carts', 0);
     }
 
+    public function test_unlimited_stock_product_stays_available_and_is_not_decremented(): void
+    {
+        $this->product->update([
+            'stock' => 0,
+            'unlimited_stock' => true,
+        ]);
+        $this->product->warehouses()->updateExistingPivot($this->warehouse->id, ['stock' => 0]);
+        $this->openShift();
+
+        $this->getJson('/api/v1/pos/products')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $this->product->id)
+            ->assertJsonPath('data.0.unlimited_stock', true);
+
+        $this->postJson('/api/v1/pos/cart', [
+            'product_id' => $this->product->id,
+            'qty' => 999,
+        ])->assertOk();
+
+        $this->postJson('/api/v1/pos/checkout', [
+            'payment_method' => 'cash',
+            'cash' => 10000000,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('products', [
+            'id' => $this->product->id,
+            'stock' => 0,
+            'unlimited_stock' => true,
+        ]);
+        $this->assertDatabaseHas('product_warehouse', [
+            'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouse->id,
+            'stock' => 0,
+        ]);
+    }
+
     public function test_checkout_pay_later_creates_receivable(): void
     {
         $this->openShift();
@@ -298,9 +354,9 @@ class PosApiTest extends TestCase
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.payment_method', 'cash');
 
-        $invoice = \App\Models\Transaction::first()->invoice;
+        $invoice = Transaction::first()->invoice;
 
-        $transaction = \App\Models\Transaction::first();
+        $transaction = Transaction::first();
 
         $this->getJson("/api/v1/pos/transactions/{$transaction->id}")
             ->assertOk()

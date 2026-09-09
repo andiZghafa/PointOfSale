@@ -27,6 +27,12 @@ class DocumentController extends Controller
             $logo = asset('storage/'.ltrim($logo, '/'));
         }
 
+        $whiteLogo = Setting::get('store_logo_white');
+        if ($whiteLogo && ! str_starts_with($whiteLogo, 'http') && ! str_starts_with($whiteLogo, '/storage')) {
+            $whiteLogo = asset('storage/'.ltrim($whiteLogo, '/'));
+        }
+        $whiteLogo = $whiteLogo ?: asset('assets/logo/injourney-white.png');
+
         $logoData = null;
         if ($logo) {
             $localPath = null;
@@ -45,6 +51,7 @@ class DocumentController extends Controller
             'name' => Setting::get('store_name', 'Toko Anda'),
             'logo' => $logo,
             'logo_data' => $logoData,
+            'logo_white' => $whiteLogo,
             'address' => Setting::get('store_address', ''),
             'phone' => Setting::get('store_phone', ''),
             'email' => Setting::get('store_email', ''),

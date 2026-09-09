@@ -8,6 +8,7 @@ import Modal from "@/Components/Dashboard/Modal";
 import Search from "@/Components/Dashboard/Search";
 import Pagination from "@/Components/Dashboard/Pagination";
 import { useAuthorization } from "@/Utils/authorization";
+import toast from "react-hot-toast";
 import {
     IconDatabaseOff,
     IconCirclePlus,
@@ -90,7 +91,7 @@ function RoleCard({ role, onEdit, onDelete, canUpdate, canDelete }) {
 }
 
 export default function Index() {
-    const { roles, permissions, errors } = usePage().props;
+    const { roles, permissions, errors, security } = usePage().props;
     const { can } = useAuthorization();
     const canCreateRoles = can("roles-create");
     const canUpdateRoles = can("roles-update");
@@ -102,13 +103,19 @@ export default function Index() {
         transform,
         post,
         delete: destroy,
+        processing,
     } = useForm({
         id: "",
         name: "",
         selectedPermission: [],
         isUpdate: false,
         isOpen: false,
+        _step_up_password: "",
     });
+
+    const requiresPasswordConfirmation =
+        !security?.stepUpFreshUntil ||
+        new Date(security.stepUpFreshUntil).getTime() <= Date.now();
 
     const setSelectedPermission = (value) =>
         setData("selectedPermission", value);
@@ -124,22 +131,36 @@ export default function Index() {
     const saveRole = async (e) => {
         e.preventDefault();
         post(route("roles.store"), {
-            onSuccess: () =>
-                setData({ selectedPermission: [], name: "", isOpen: false }),
-        });
-    };
-
-    const updateRole = async (e) => {
-        e.preventDefault();
-        post(route("roles.update", data.id), {
-            onSuccess: () =>
+            onSuccess: () => {
+                toast.success("Group akses berhasil disimpan");
                 setData({
                     id: "",
                     name: "",
                     selectedPermission: [],
                     isUpdate: false,
                     isOpen: false,
-                }),
+                    _step_up_password: "",
+                });
+            },
+            onError: () => toast.error("Group akses gagal disimpan"),
+        });
+    };
+
+    const updateRole = async (e) => {
+        e.preventDefault();
+        post(route("roles.update", data.id), {
+            onSuccess: () => {
+                toast.success("Hak akses berhasil diperbarui");
+                setData({
+                    id: "",
+                    name: "",
+                    selectedPermission: [],
+                    isUpdate: false,
+                    isOpen: false,
+                    _step_up_password: "",
+                });
+            },
+            onError: () => toast.error("Hak akses gagal diperbarui"),
         });
     };
 
@@ -150,6 +171,7 @@ export default function Index() {
             name: role.name,
             isUpdate: true,
             isOpen: true,
+            _step_up_password: "",
         });
     };
 
@@ -216,6 +238,7 @@ export default function Index() {
                         name: "",
                         selectedPermission: [],
                         isUpdate: false,
+                        _step_up_password: "",
                     })
                 }
                 title={
@@ -243,8 +266,26 @@ export default function Index() {
                             errors={errors.selectedPermission}
                         />
                     </div>
+                    {requiresPasswordConfirmation && (
+                        <div className="mb-4 rounded-xl border border-warning-200 bg-warning-50 p-3 dark:border-warning-900 dark:bg-warning-950/30">
+                            <Input
+                                label="Konfirmasi password admin"
+                                type="password"
+                                placeholder="Masukkan password untuk menyimpan"
+                                value={data._step_up_password}
+                                onChange={(e) =>
+                                    setData("_step_up_password", e.target.value)
+                                }
+                                errors={errors._step_up_password}
+                            />
+                            <p className="mt-2 text-xs text-warning-700 dark:text-warning-400">
+                                Diperlukan karena perubahan hak akses termasuk tindakan sensitif.
+                            </p>
+                        </div>
+                    )}
                     <Button
                         type={"submit"}
+                        disabled={processing}
                         icon={<IconPencilCheck size={18} />}
                         className={
                             "bg-primary-500 hover:bg-primary-600 text-white w-full justify-center"

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { IconSearch, IconX, IconBarcode, IconCamera } from "@tabler/icons-react";
-import { getProductImageUrl } from "@/Utils/imageUrl";
+import { IconSearch, IconX, IconCamera } from "@tabler/icons-react";
+import ProductVisual from "@/Components/POS/ProductVisual";
 import BarcodeScanner from "./BarcodeScanner";
 
 const formatPrice = (value = 0) =>
@@ -175,25 +175,11 @@ export default function SearchBar({
                                         }
                                     `}
                                 >
-                                    {/* Product Image */}
-                                    <div className="w-12 h-12 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
-                                        {product.image ? (
-                                            <img
-                                                src={getProductImageUrl(
-                                                    product.image
-                                                )}
-                                                alt={product.title}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full flex items-center justify-center">
-                                                <IconBarcode
-                                                    size={20}
-                                                    className="text-slate-400"
-                                                />
-                                            </div>
-                                        )}
-                                    </div>
+                                    <ProductVisual
+                                        product={product}
+                                        compact
+                                        className="h-12 w-12 flex-shrink-0 rounded-xl"
+                                    />
 
                                     {/* Product Info */}
                                     <div className="flex-1 min-w-0">
@@ -202,7 +188,7 @@ export default function SearchBar({
                                         </p>
                                         <p className="text-xs text-slate-500 dark:text-slate-400">
                                             {product.barcode} • Stok:{" "}
-                                            {product.stock}
+                                            {product.unlimited_stock ? "Unlimited" : product.stock}
                                         </p>
                                     </div>
 
@@ -211,7 +197,7 @@ export default function SearchBar({
                                         <p className="text-sm font-semibold text-primary-600 dark:text-primary-400">
                                             {formatPrice(product.sell_price)}
                                         </p>
-                                        {product.stock <= 0 && (
+                                        {!product.unlimited_stock && product.stock <= 0 && (
                                             <span className="text-xs text-danger-500 font-medium">
                                                 Habis
                                             </span>

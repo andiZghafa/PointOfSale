@@ -41,3 +41,6 @@ planning/
 
 # dompdf runtime font cache (machine-specific, regenerated at runtime)
 /storage/fonts
+
+# Local server deployment helper (contains environment-specific setup)
+/deploy-posku.bash

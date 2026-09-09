@@ -20,6 +20,7 @@ export default function Store({ settings }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         store_name: settings.store_name || "",
         store_logo: null,
+        store_logo_white: null,
         store_address: settings.store_address || "",
         store_phone: settings.store_phone || "",
         store_email: settings.store_email || "",
@@ -31,6 +32,9 @@ export default function Store({ settings }) {
     });
 
     const [logoPreview, setLogoPreview] = useState(settings.store_logo || null);
+    const [whiteLogoPreview, setWhiteLogoPreview] = useState(
+        settings.store_logo_white || "/assets/logo/injourney-white.png"
+    );
 
     useEffect(() => {
         return () => {
@@ -40,13 +44,21 @@ export default function Store({ settings }) {
         };
     }, [logoPreview]);
 
+    useEffect(() => {
+        return () => {
+            if (whiteLogoPreview && whiteLogoPreview.startsWith("blob:")) {
+                URL.revokeObjectURL(whiteLogoPreview);
+            }
+        };
+    }, [whiteLogoPreview]);
+
     const submit = (e) => {
         e.preventDefault();
         post(route("settings.store.update"), {
             preserveScroll: true,
             onSuccess: () => {
                 toast.success("Profil toko disimpan");
-                reset("store_logo");
+                reset("store_logo", "store_logo_white");
             },
             onError: () => toast.error("Gagal menyimpan profil toko"),
         });
@@ -69,40 +81,76 @@ export default function Store({ settings }) {
                 <form onSubmit={submit} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6">
                     <div className="flex flex-col lg:flex-row gap-6">
                         {/* Logo */}
-                        <div className="lg:w-1/3">
-                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
+                        <div className="lg:w-1/2">
+                            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
                                 <IconPhoto size={18} />
                                 Logo Toko
-                            </label>
-                            <div className="w-32 h-32 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center overflow-hidden mb-3">
-                                {logoPreview ? (
-                                    <img
-                                        src={logoPreview.startsWith("http") || logoPreview.startsWith("/storage")
-                                            ? logoPreview
-                                            : `/storage/${logoPreview}`}
-                                        alt="Logo"
-                                        className="w-full h-full object-cover"
-                                    />
-                                ) : (
-                                    <IconBuildingStore size={36} className="text-slate-300" />
-                                )}
                             </div>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) => {
-                                    const file = e.target.files[0];
-                                    if (file) {
-                                        setData("store_logo", file);
-                                        setLogoPreview(URL.createObjectURL(file));
-                                    }
-                                }}
-                            />
-                            {errors.store_logo && (
-                                <p className="text-xs text-danger-500 mt-1">
-                                    {errors.store_logo}
-                                </p>
-                            )}
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <p className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                        Logo berwarna
+                                    </p>
+                                    <div className="mb-3 flex h-28 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                                        {logoPreview ? (
+                                            <img
+                                                src={logoPreview.startsWith("http") || logoPreview.startsWith("/storage")
+                                                    ? logoPreview
+                                                    : `/storage/${logoPreview}`}
+                                                alt="Logo berwarna"
+                                                className="h-full w-full object-contain"
+                                            />
+                                        ) : (
+                                            <IconBuildingStore size={36} className="text-slate-300" />
+                                        )}
+                                    </div>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:font-semibold file:text-primary-700"
+                                        onChange={(e) => {
+                                            const file = e.target.files[0];
+                                            if (file) {
+                                                setData("store_logo", file);
+                                                setLogoPreview(URL.createObjectURL(file));
+                                            }
+                                        }}
+                                    />
+                                    {errors.store_logo && (
+                                        <p className="mt-1 text-xs text-danger-500">{errors.store_logo}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <p className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                        Logo putih untuk receipt
+                                    </p>
+                                    <div className="mb-3 flex h-28 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-primary-300 bg-gradient-to-r from-primary-500 to-primary-700 p-4">
+                                        <img
+                                            src={whiteLogoPreview.startsWith("http") || whiteLogoPreview.startsWith("/storage") || whiteLogoPreview.startsWith("/assets")
+                                                ? whiteLogoPreview
+                                                : `/storage/${whiteLogoPreview}`}
+                                            alt="Logo putih"
+                                            className="h-full w-full object-contain"
+                                        />
+                                    </div>
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/webp"
+                                        className="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:font-semibold file:text-primary-700"
+                                        onChange={(e) => {
+                                            const file = e.target.files[0];
+                                            if (file) {
+                                                setData("store_logo_white", file);
+                                                setWhiteLogoPreview(URL.createObjectURL(file));
+                                            }
+                                        }}
+                                    />
+                                    {errors.store_logo_white && (
+                                        <p className="mt-1 text-xs text-danger-500">{errors.store_logo_white}</p>
+                                    )}
+                                </div>
+                            </div>
                         </div>
 
                         {/* Info */}

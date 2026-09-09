@@ -4,6 +4,7 @@ import DashboardLayout from "@/Layouts/DashboardLayout";
 import {
     IconArrowLeft,
     IconCashBanknote,
+    IconPrinter,
     IconReceipt,
     IconRotateClockwise2,
     IconWallet,
@@ -101,21 +102,32 @@ export default function Show({ cashierShift, canForceClose = false }) {
                             Dibuka {formatDateTime(cashierShift.opened_at)}
                         </p>
                     </div>
-                    <span
-                        className={`inline-flex rounded-full px-3 py-1.5 text-sm font-semibold ${
-                            cashierShift.status === "open"
-                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                    <div className="flex items-center gap-3">
+                        {cashierShift.status !== "open" && (
+                            <Link
+                                href={route("cashier-shifts.settlement", cashierShift.id)}
+                                className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/25 transition hover:bg-primary-600"
+                            >
+                                <IconPrinter size={18} />
+                                Cetak Settlement
+                            </Link>
+                        )}
+                        <span
+                            className={`inline-flex rounded-full px-3 py-1.5 text-sm font-semibold ${
+                                cashierShift.status === "open"
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                    : cashierShift.status === "force_closed"
+                                      ? "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
+                                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            }`}
+                        >
+                            {cashierShift.status === "open"
+                                ? "Shift Aktif"
                                 : cashierShift.status === "force_closed"
-                                  ? "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
-                                  : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                        }`}
-                    >
-                        {cashierShift.status === "open"
-                            ? "Shift Aktif"
-                            : cashierShift.status === "force_closed"
-                              ? "Force Closed"
-                              : "Shift Closed"}
-                    </span>
+                                  ? "Force Closed"
+                                  : "Shift Closed"}
+                        </span>
+                    </div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

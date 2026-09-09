@@ -5,7 +5,7 @@ import {
     IconPlus,
     IconShoppingCart,
 } from "@tabler/icons-react";
-import { getProductImageUrl } from "@/Utils/imageUrl";
+import ProductVisual from "@/Components/POS/ProductVisual";
 
 const formatPrice = (value = 0) =>
     Number(value || 0).toLocaleString("id-ID", {
@@ -32,23 +32,11 @@ function CartItem({ item, onUpdateQty, onRemove, isRemoving }) {
             ${isRemoving ? "opacity-50 scale-95" : ""}
         `}
         >
-            {/* Product Image */}
-            <div className="w-14 h-14 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex-shrink-0">
-                {item.product?.image ? (
-                    <img
-                        src={getProductImageUrl(item.product.image)}
-                        alt={item.product.title}
-                        className="w-full h-full object-cover"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconShoppingCart
-                            size={20}
-                            className="text-slate-400"
-                        />
-                    </div>
-                )}
-            </div>
+            <ProductVisual
+                product={item.product}
+                compact
+                className="h-14 w-14 flex-shrink-0 rounded-xl"
+            />
 
             {/* Product Info */}
             <div className="flex-1 min-w-0">

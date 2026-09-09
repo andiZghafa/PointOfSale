@@ -139,6 +139,7 @@ class HandleInertiaRequests extends Middleware
         $storeProfile = [
             'name' => 'Toko Anda',
             'logo' => null,
+            'logo_white' => asset('assets/logo/injourney-white.png'),
             'address' => '',
             'phone' => '',
             'email' => '',
@@ -152,9 +153,15 @@ class HandleInertiaRequests extends Middleware
                 $logo = asset('storage/'.ltrim($logo, '/'));
             }
 
+            $whiteLogo = Setting::get('store_logo_white');
+            if ($whiteLogo && ! str_starts_with($whiteLogo, 'http') && ! str_starts_with($whiteLogo, '/storage')) {
+                $whiteLogo = asset('storage/'.ltrim($whiteLogo, '/'));
+            }
+
             $storeProfile = [
                 'name' => Setting::get('store_name', 'Toko Anda'),
                 'logo' => $logo,
+                'logo_white' => $whiteLogo ?: asset('assets/logo/injourney-white.png'),
                 'address' => Setting::get('store_address', ''),
                 'phone' => Setting::get('store_phone', ''),
                 'email' => Setting::get('store_email', ''),

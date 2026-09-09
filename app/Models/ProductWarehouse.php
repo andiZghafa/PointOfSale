@@ -14,6 +14,7 @@ class ProductWarehouse extends Pivot
     {
         return [
             'stock' => 'integer',
+            'is_sellable' => 'boolean',
         ];
     }
 }

@@ -66,6 +66,7 @@ class ProductController extends Controller
          * validate
          */
         $request->validate([
+            'image' => 'nullable|image|max:2048',
             'barcode' => 'required|unique:products,barcode',
             'sku' => 'required|unique:products,sku',
             'title' => 'required',
@@ -73,17 +74,22 @@ class ProductController extends Controller
             'category_id' => 'required',
             'buy_price' => 'required',
             'sell_price' => 'required',
-            'stock' => 'required|integer|min:0',
+            'stock' => 'nullable|required_unless:unlimited_stock,true|integer|min:0',
+            'unlimited_stock' => 'nullable|boolean',
             'min_stock' => 'nullable|integer|min:0',
             'max_stock' => 'nullable|integer|min:0',
         ]);
-        // upload image
-        $image = $request->file('image');
-        $image->storeAs('public/products', $image->hashName());
+
+        $imageName = '';
+        if ($request->hasFile('image')) {
+            $image = $request->file('image');
+            $imageName = $image->hashName();
+            $image->storeAs('public/products', $imageName);
+        }
 
         // create product
         $product = Product::create([
-            'image' => $image->hashName(),
+            'image' => $imageName,
             'barcode' => $request->barcode,
             'sku' => $request->sku,
             'title' => $request->title,
@@ -91,10 +97,21 @@ class ProductController extends Controller
             'category_id' => $request->category_id,
             'buy_price' => $request->buy_price,
             'sell_price' => $request->sell_price,
-            'stock' => $request->stock,
+            'stock' => (int) ($request->stock ?: 0),
+            'unlimited_stock' => $request->boolean('unlimited_stock'),
             'min_stock' => $request->min_stock ?? 0,
             'max_stock' => $request->max_stock ?? 0,
         ]);
+
+        $warehouses = Warehouse::active()->orderBy('sort_order')->orderBy('code')->get();
+        $mainWarehouseId = $warehouses->firstWhere('type', 'main')?->id
+            ?? $warehouses->first()?->id;
+        $product->warehouses()->attach($warehouses->mapWithKeys(fn (Warehouse $warehouse) => [
+            $warehouse->id => [
+                'stock' => $warehouse->id === $mainWarehouseId ? (int) ($request->stock ?: 0) : 0,
+                'is_sellable' => $warehouse->id === $mainWarehouseId,
+            ],
+        ])->all());
 
         $this->stockMutationService->recordInitialStock($product, $request->user()?->id);
         $this->auditLogService->log(
@@ -149,6 +166,7 @@ class ProductController extends Controller
             'sell_price' => 'required',
             'min_stock' => 'nullable|integer|min:0',
             'max_stock' => 'nullable|integer|min:0',
+            'unlimited_stock' => 'nullable|boolean',
         ]);
 
         // check image update
@@ -171,6 +189,7 @@ class ProductController extends Controller
                 'category_id' => $request->category_id,
                 'buy_price' => $request->buy_price,
                 'sell_price' => $request->sell_price,
+                'unlimited_stock' => $request->boolean('unlimited_stock'),
             ]);
 
             $this->logProductUpdate($product, $before);
@@ -187,6 +206,7 @@ class ProductController extends Controller
             'category_id' => $request->category_id,
             'buy_price' => $request->buy_price,
             'sell_price' => $request->sell_price,
+            'unlimited_stock' => $request->boolean('unlimited_stock'),
         ]);
 
         $this->logProductUpdate($product, $before);
@@ -268,6 +288,7 @@ class ProductController extends Controller
             'buy_price',
             'sell_price',
             'stock',
+            'unlimited_stock',
             'category_id',
         ]);
     }

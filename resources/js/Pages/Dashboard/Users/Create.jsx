@@ -6,6 +6,7 @@ import {
     IconDeviceFloppy,
     IconArrowLeft,
     IconShield,
+    IconBuildingStore,
 } from "@tabler/icons-react";
 import Input from "@/Components/Dashboard/Input";
 import Checkbox from "@/Components/Dashboard/Checkbox";
@@ -13,7 +14,7 @@ import toast from "react-hot-toast";
 import { useState } from "react";
 
 export default function Create() {
-    const { roles } = usePage().props;
+    const { roles, warehouses = [] } = usePage().props;
 
     const { data, setData, post, errors, processing } = useForm({
         name: "",
@@ -21,6 +22,7 @@ export default function Create() {
         password: "",
         password_confirmation: "",
         selectedRoles: [],
+        warehouse_id: "",
         avatar: null,
     });
 
@@ -152,6 +154,35 @@ export default function Create() {
                                 errors={errors.password_confirmation}
                             />
                         </div>
+                    </div>
+
+                    {/* Outlet Assignment */}
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+                        <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
+                            <IconBuildingStore size={16} />
+                            Penempatan Outlet
+                        </h3>
+                        <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                            Outlet Kasir
+                        </label>
+                        <select
+                            value={data.warehouse_id}
+                            onChange={(event) => setData("warehouse_id", event.target.value)}
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                            <option value="">Semua outlet / belum ditentukan</option>
+                            {warehouses.map((warehouse) => (
+                                <option key={warehouse.id} value={warehouse.id}>
+                                    {warehouse.code} — {warehouse.name}
+                                </option>
+                            ))}
+                        </select>
+                        <p className="mt-2 text-xs text-slate-500">
+                            Kasir yang ditempatkan hanya dapat membuka shift pada outlet ini.
+                        </p>
+                        {errors.warehouse_id && (
+                            <p className="mt-2 text-xs text-danger-500">{errors.warehouse_id}</p>
+                        )}
                     </div>
 
                     {/* Roles */}

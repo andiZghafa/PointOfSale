@@ -14,6 +14,7 @@ use App\Services\CashierShiftService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,7 +52,14 @@ class CashierShiftController extends Controller
             ? User::query()->orderBy('name')->get(['id', 'name'])
             : collect([$request->user()->only(['id', 'name'])]);
 
-        $warehouses = Warehouse::active()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name']);
+        $assignedWarehouseId = ! $request->user()->isSuperAdmin()
+            ? $request->user()->warehouse_id
+            : null;
+        $warehouses = Warehouse::active()
+            ->when($assignedWarehouseId, fn (Builder $builder) => $builder->whereKey($assignedWarehouseId))
+            ->orderBy('sort_order')
+            ->orderBy('code')
+            ->get(['id', 'code', 'name']);
 
         return Inertia::render('Dashboard/CashierShifts/Index', [
             'shifts' => $shifts,
@@ -59,6 +67,7 @@ class CashierShiftController extends Controller
             'cashiers' => $cashiers,
             'activeShift' => $activeShift ? $this->transformShift($activeShift) : null,
             'warehouses' => $warehouses,
+            'assignedWarehouseId' => $assignedWarehouseId,
             'canForceClose' => $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close'),
         ]);
     }
@@ -73,14 +82,124 @@ class CashierShiftController extends Controller
         ]);
     }
 
+    public function settlement(Request $request, CashierShift $cashierShift): Response
+    {
+        $cashierShift = $this->resolveVisibleShift($request, $cashierShift);
+
+        abort_if($cashierShift->isOpen(), 422, 'Settlement tersedia setelah shift kasir ditutup.');
+
+        $transactions = $cashierShift->transactions()
+            ->with(['customer:id,name', 'details.product:id,title,sku'])
+            ->oldest('created_at')
+            ->get();
+        $returns = $cashierShift->salesReturns()
+            ->where('status', 'completed')
+            ->with('transaction:id,invoice')
+            ->oldest('completed_at')
+            ->get();
+
+        $paymentBreakdown = $transactions
+            ->groupBy(fn ($transaction) => $transaction->payment_method ?: 'cash')
+            ->map(fn ($items, $method) => [
+                'method' => $method,
+                'transactions_count' => $items->count(),
+                'total' => (int) $items->sum('grand_total'),
+                'paid_total' => (int) $items->where('payment_status', 'paid')->sum('grand_total'),
+                'pending_total' => (int) $items->where('payment_status', '!=', 'paid')->sum('grand_total'),
+            ])
+            ->sortBy('method')
+            ->values()
+            ->all();
+
+        $productSummary = $transactions
+            ->flatMap(fn ($transaction) => $transaction->details)
+            ->groupBy(fn ($detail) => (string) ($detail->product_id ?: 'deleted'))
+            ->map(function ($items) {
+                $first = $items->first();
+
+                return [
+                    'product_id' => $first->product_id,
+                    'title' => $first->product?->title ?: 'Produk dihapus',
+                    'sku' => $first->product?->sku,
+                    'qty' => (int) $items->sum('qty'),
+                    'total' => (int) $items->sum('price'),
+                ];
+            })
+            ->sortBy('title')
+            ->values()
+            ->all();
+
+        $refundTotal = (int) $returns->sum('total_return_amount');
+        $salesTotal = (int) $transactions->sum('grand_total');
+
+        return Inertia::render('Dashboard/CashierShifts/Settlement', [
+            'settlement' => [
+                'shift' => $this->transformShift($cashierShift),
+                'totals' => [
+                    'sales_total' => $salesTotal,
+                    'paid_sales_total' => (int) $transactions->where('payment_status', 'paid')->sum('grand_total'),
+                    'pending_sales_total' => (int) $transactions->where('payment_status', '!=', 'paid')->sum('grand_total'),
+                    'discount_total' => (int) $transactions->sum('discount'),
+                    'tax_total' => (int) $transactions->sum('tax_total'),
+                    'shipping_total' => (int) $transactions->sum('shipping_cost'),
+                    'refund_total' => $refundTotal,
+                    'net_sales_total' => $salesTotal - $refundTotal,
+                    'items_qty' => (int) $transactions->sum(fn ($transaction) => $transaction->details->sum('qty')),
+                ],
+                'payment_breakdown' => $paymentBreakdown,
+                'products' => $productSummary,
+                'transactions' => $transactions->map(fn ($transaction) => [
+                    'id' => $transaction->id,
+                    'invoice' => $transaction->invoice,
+                    'created_at' => optional($transaction->created_at)?->toISOString(),
+                    'customer' => $transaction->customer?->name ?: 'Umum',
+                    'payment_method' => $transaction->payment_method ?: 'cash',
+                    'payment_status' => $transaction->payment_status,
+                    'items_qty' => (int) $transaction->details->sum('qty'),
+                    'items' => $transaction->details->map(fn ($detail) => [
+                        'title' => $detail->product?->title ?: 'Produk dihapus',
+                        'sku' => $detail->product?->sku,
+                        'qty' => (int) $detail->qty,
+                        'unit_price' => (int) ($detail->unit_price ?: ($detail->qty > 0 ? round($detail->price / $detail->qty) : 0)),
+                        'discount_total' => (int) $detail->discount_total,
+                        'total' => (int) $detail->price,
+                    ])->values()->all(),
+                    'discount' => (int) $transaction->discount,
+                    'tax_total' => (int) $transaction->tax_total,
+                    'shipping_cost' => (int) $transaction->shipping_cost,
+                    'grand_total' => (int) $transaction->grand_total,
+                ])->values()->all(),
+                'returns' => $returns->map(fn ($return) => [
+                    'id' => $return->id,
+                    'code' => $return->code,
+                    'invoice' => $return->transaction?->invoice,
+                    'completed_at' => optional($return->completed_at)?->toISOString(),
+                    'return_type' => $return->return_type,
+                    'total' => (int) $return->total_return_amount,
+                ])->values()->all(),
+            ],
+        ]);
+    }
+
     public function store(StoreCashierShiftRequest $request): RedirectResponse
     {
+        $assignedWarehouseId = ! $request->user()->isSuperAdmin()
+            ? $request->user()->warehouse_id
+            : null;
+        $requestedWarehouseId = $request->validated('warehouse_id');
+
+        if ($assignedWarehouseId && $requestedWarehouseId && (int) $requestedWarehouseId !== (int) $assignedWarehouseId) {
+            throw ValidationException::withMessages([
+                'warehouse_id' => 'Kasir hanya dapat membuka shift pada outlet yang ditentukan.',
+            ]);
+        }
+
         $shift = $this->cashierShiftService->openShift(
             cashier: $request->user(),
             actor: $request->user(),
             openingCash: (int) $request->validated('opening_cash'),
             notes: $request->validated('notes'),
-            warehouseId: $request->validated('warehouse_id'),
+            warehouseId: $assignedWarehouseId ?: $requestedWarehouseId,
         );
 
         $this->auditLogService->log(
@@ -156,7 +275,7 @@ class CashierShiftController extends Controller
             ],
         );
 
-        return to_route('cashier-shifts.show', $closedShift)->with('success', 'Shift kasir berhasil ditutup.');
+        return to_route('cashier-shifts.settlement', $closedShift)->with('success', 'Shift kasir berhasil ditutup. Settlement siap dicetak.');
     }
 
     private function resolveVisibleShift(Request $request, CashierShift $cashierShift): CashierShift

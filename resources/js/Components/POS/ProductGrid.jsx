@@ -1,11 +1,8 @@
 import React from "react";
 import {
     IconShoppingBag,
-    IconPhoto,
-    IconMinus,
-    IconPlus,
 } from "@tabler/icons-react";
-import { getProductImageUrl } from "@/Utils/imageUrl";
+import ProductVisual from "@/Components/POS/ProductVisual";
 
 const formatPrice = (value = 0) =>
     Number(value || 0).toLocaleString("id-ID", {
@@ -16,8 +13,8 @@ const formatPrice = (value = 0) =>
 
 // Single Product Card
 function ProductCard({ product, onAddToCart, isAdding }) {
-    const hasStock = product.stock > 0;
-    const lowStock = product.stock > 0 && product.stock <= 5;
+    const hasStock = product.unlimited_stock || product.stock > 0;
+    const lowStock = !product.unlimited_stock && product.stock > 0 && product.stock <= 5;
     const promoBadge = product.pricing_badge;
     const promoPrice = Number(promoBadge?.promo_price || 0);
     const basePrice = Number(promoBadge?.base_price || product.sell_price || 0);
@@ -39,28 +36,23 @@ function ProductCard({ product, onAddToCart, isAdding }) {
                 }
             `}
         >
-            {/* Product Image */}
-            <div className="relative aspect-square bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                {product.image ? (
-                    <img
-                        src={getProductImageUrl(product.image)}
-                        alt={product.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconPhoto
-                            size={32}
-                            className="text-slate-300 dark:text-slate-600"
-                        />
-                    </div>
-                )}
+            {/* Modern product visual: intentionally independent of product photos */}
+            <div className="relative h-28 overflow-hidden">
+                <ProductVisual
+                    product={product}
+                    className="h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                />
 
                 {/* Stock Badge */}
                 {lowStock && (
                     <span className="absolute top-2 right-2 px-2 py-0.5 text-xs font-medium bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-400 rounded-full">
                         Sisa {product.stock}
+                    </span>
+                )}
+
+                {product.unlimited_stock && (
+                    <span className="absolute top-2 right-2 rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/50 dark:text-primary-300">
+                        Unlimited
                     </span>
                 )}
 
@@ -89,26 +81,11 @@ function ProductCard({ product, onAddToCart, isAdding }) {
                 )}
             </div>
 
-            {/* Product Info */}
-            <div className="flex-1 p-3 flex flex-col justify-between min-h-[80px]">
-                <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200 line-clamp-2 leading-tight">
-                    {product.title}
-                </h3>
-                <div className="mt-2">
-                    {showPromo && (
-                        <p className="text-xs text-slate-400 line-through">
-                            {formatPrice(basePrice)}
-                        </p>
-                    )}
-                    <p className="text-base font-bold text-primary-600 dark:text-primary-400">
-                        {formatPrice(showPromo ? promoPrice : product.sell_price)}
-                    </p>
-                    {showBadge && !showPromo && (
-                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            Promo tersedia
-                        </p>
-                    )}
-                </div>
+            {/* Only the active price is shown below the product name */}
+            <div className="flex min-h-[56px] items-center justify-center p-3">
+                <p className="text-base font-bold text-slate-950 dark:text-white">
+                    {formatPrice(showPromo ? promoPrice : product.sell_price)}
+                </p>
             </div>
 
         </button>

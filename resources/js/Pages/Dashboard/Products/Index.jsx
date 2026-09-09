@@ -44,8 +44,9 @@ function ProductCard({
     canDelete,
 }) {
     const rowNumber = index + 1 + (currentPage - 1) * perPage;
-    const lowStock = product.stock > 0 && product.stock <= 5;
-    const outOfStock = product.stock === 0;
+    const unlimitedStock = Boolean(product.unlimited_stock);
+    const lowStock = !unlimitedStock && product.stock > 0 && product.stock <= 5;
+    const outOfStock = !unlimitedStock && product.stock === 0;
 
     return (
         <div
@@ -85,7 +86,11 @@ function ProductCard({
 
                 {/* Stock Badge */}
                 <div className="absolute top-2 right-2">
-                    {outOfStock ? (
+                    {unlimitedStock ? (
+                        <span className="px-2 py-1 text-xs font-semibold bg-primary-500 text-white rounded-full">
+                            Unlimited
+                        </span>
+                    ) : outOfStock ? (
                         <span className="px-2 py-1 text-xs font-semibold bg-danger-500 text-white rounded-full">
                             Habis
                         </span>
@@ -453,14 +458,16 @@ export default function Index({ products }) {
                                         <Table.Td>
                                             <span
                                                 className={`px-2 py-0.5 text-xs font-medium rounded ${
-                                                    product.stock === 0
+                                                    product.unlimited_stock
+                                                        ? "bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300"
+                                                        : product.stock === 0
                                                         ? "bg-danger-100 text-danger-700 dark:bg-danger-900/50 dark:text-danger-400"
                                                         : product.stock <= 5
                                                         ? "bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-400"
                                                         : "bg-success-100 text-success-700 dark:bg-success-900/50 dark:text-success-400"
                                                 }`}
                                             >
-                                                {product.stock}
+                                                {product.unlimited_stock ? "Unlimited" : product.stock}
                                             </span>
                                         </Table.Td>
                                         <Table.Td>

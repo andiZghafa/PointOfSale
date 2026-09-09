@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\WarehouseResource;
 use App\Http\Traits\ApiResponder;
+use App\Models\Product;
 use App\Models\Warehouse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,11 @@ class WarehouseController extends Controller
             'is_active' => $validated['is_active'] ?? true,
             'sort_order' => 0,
         ]);
+
+        $warehouse->products()->syncWithPivotValues(
+            Product::query()->pluck('id'),
+            ['stock' => 0, 'is_sellable' => false]
+        );
 
         return $this->created(new WarehouseResource($warehouse), 'Gudang berhasil dibuat');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ class Product extends Model
         'buy_price' => 'integer',
         'sell_price' => 'integer',
         'stock' => 'integer',
+        'unlimited_stock' => 'boolean',
         'tax_rate' => 'decimal:2',
         'min_stock' => 'integer',
         'max_stock' => 'integer',
@@ -35,6 +37,7 @@ class Product extends Model
         'sell_price',
         'category_id',
         'stock',
+        'unlimited_stock',
         'tax_type',
         'tax_rate',
         'min_stock',
@@ -50,7 +53,7 @@ class Product extends Model
     public function warehouses(): BelongsToMany
     {
         return $this->belongsToMany(Warehouse::class)
-            ->withPivot('stock')
+            ->withPivot(['stock', 'is_sellable'])
             ->using(ProductWarehouse::class)
             ->withTimestamps();
     }
@@ -119,8 +122,30 @@ class Product extends Model
         return (int) $this->warehouses()->sum('product_warehouse.stock');
     }
 
+    public function scopeSellableAtWarehouse(Builder $query, int $warehouseId): Builder
+    {
+        return $query->whereHas('warehouses', fn (Builder $warehouseQuery) => $warehouseQuery
+            ->where('product_warehouse.warehouse_id', $warehouseId)
+            ->where('product_warehouse.is_sellable', true));
+    }
+
+    public function scopeAvailableAtWarehouse(Builder $query, int $warehouseId): Builder
+    {
+        return $query
+            ->sellableAtWarehouse($warehouseId)
+            ->where(fn (Builder $stockQuery) => $stockQuery
+                ->where('unlimited_stock', true)
+                ->orWhereHas('warehouses', fn (Builder $warehouseQuery) => $warehouseQuery
+                    ->where('product_warehouse.warehouse_id', $warehouseId)
+                    ->where('product_warehouse.stock', '>', 0)));
+    }
+
     public function isLowStock(?int $warehouseId = null): bool
     {
+        if ($this->unlimited_stock) {
+            return false;
+        }
+
         if ($this->min_stock <= 0) {
             return false;
         }

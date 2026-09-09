@@ -151,10 +151,10 @@
         <table class="header" style="table-layout: auto;">
             <tr>
                 <td style="width: 1%; padding-right: 8pt;">
-                    <div class="logo-box" style="width: 40pt; height: 40pt;">
+                    <div class="logo-box" style="width: 115pt; height: 42pt;">
                         @if ($store['logo_data'] ?? false)
                             <img src="{{ $store['logo_data'] }}"
-                                style="max-width: 40pt; max-height: 40pt; object-fit: contain;">
+                                style="width: 115pt; height: 42pt; object-fit: contain;">
                         @else
                             <div
                                 style="width: 40pt; height: 40pt; border: 1px solid #e2e8f0; line-height: 40pt; text-align: center; font-weight: bold; font-size: 17pt;">

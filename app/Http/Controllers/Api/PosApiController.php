@@ -3,20 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Responses\ApiResponse;
 use App\Http\Resources\CartResource;
 use App\Http\Resources\CashierShiftResource;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\TransactionResource;
 use App\Http\Traits\ApiResponder;
-use App\Exceptions\PaymentGatewayException;
 use App\Models\Cart;
-use App\Models\CashierShift;
 use App\Models\Customer;
 use App\Models\CustomerVoucher;
 use App\Models\DiscountApprovalLog;
 use App\Models\PaymentSetting;
 use App\Models\Product;
+use App\Models\ProductWarehouse;
 use App\Models\Receivable;
 use App\Models\Transaction;
 use App\Models\Warehouse;
@@ -29,6 +27,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PosApiController extends Controller
 {
@@ -66,7 +65,9 @@ class PosApiController extends Controller
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $warehouseId = $validated['warehouse_id'] ?? null;
+        $warehouseId = ! $request->user()->isSuperAdmin() && $request->user()->warehouse_id
+            ? $request->user()->warehouse_id
+            : ($validated['warehouse_id'] ?? null);
         if (! $warehouseId) {
             $warehouse = Warehouse::active()->orderBy('code')->first();
             $warehouseId = $warehouse?->id;
@@ -80,7 +81,7 @@ class PosApiController extends Controller
                 notes: $validated['notes'] ?? null,
                 warehouseId: $warehouseId,
             );
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return $this->validationError($e->errors(), $e->getMessage());
         }
 
@@ -131,10 +132,13 @@ class PosApiController extends Controller
     public function products(Request $request): JsonResponse
     {
         $shift = $this->cashierShiftService->getActiveShiftForUser($request->user()->id);
-        $warehouseId = $shift?->warehouse_id;
+        $warehouseId = $shift?->warehouse_id ?? $request->user()->warehouse_id;
+        $hideGlobalCatalog = ! $warehouseId && ! $shift && ! $request->user()->isSuperAdmin();
 
         $products = Product::query()
             ->with('category')
+            ->when($warehouseId, fn ($q) => $q->availableAtWarehouse($warehouseId))
+            ->when($hideGlobalCatalog, fn ($q) => $q->whereRaw('1 = 0'))
             ->when($request->string('search')->toString(), function ($q, $search) {
                 $q->where(function ($sub) use ($search) {
                     $sub->where('title', 'like', "%{$search}%")
@@ -170,10 +174,12 @@ class PosApiController extends Controller
         ]);
 
         $shift = $this->cashierShiftService->getActiveShiftForUser($request->user()->id);
-        $warehouseId = $shift?->warehouse_id;
+        $warehouseId = $shift?->warehouse_id ?? $request->user()->warehouse_id;
+        $hideGlobalCatalog = ! $warehouseId && ! $shift && ! $request->user()->isSuperAdmin();
 
         $product = Product::whereRaw('LOWER(barcode) = ?', [strtolower($validated['barcode'])])
-            ->when($warehouseId, fn ($q) => $q->whereHas('warehouses', fn ($w) => $w->where('product_warehouse.warehouse_id', $warehouseId)))
+            ->when($warehouseId, fn ($q) => $q->availableAtWarehouse($warehouseId))
+            ->when($hideGlobalCatalog, fn ($q) => $q->whereRaw('1 = 0'))
             ->first();
 
         if (! $product) {
@@ -201,8 +207,10 @@ class PosApiController extends Controller
      */
     public function cart(Request $request): JsonResponse
     {
+        $warehouseId = $this->cashierShiftService->getActiveShiftForUser($request->user()->id)?->warehouse_id;
         $carts = Cart::with('product', 'unit')
             ->where('cashier_id', $request->user()->id)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->active()
             ->latest()
             ->get();
@@ -257,19 +265,27 @@ class PosApiController extends Controller
 
         $warehouseId = $shift->warehouse_id;
 
-        $product = Product::find($validated['product_id']);
+        $product = Product::whereKey($validated['product_id'])
+            ->when($warehouseId, fn ($query) => $query->sellableAtWarehouse($warehouseId))
+            ->first();
 
         if (! $product) {
-            return $this->notFound('Produk tidak ditemukan.');
+            return $this->notFound('Produk tidak tersedia pada outlet ini.');
         }
 
         if ($product->is_composite) {
             $product->load('components');
-            foreach ($product->components as $component) {
-                $needed = (float) $component->pivot->qty * $validated['qty'];
-                $avail = (int) ($component->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0);
-                if ($avail < $needed) {
-                    return $this->error("Stok {$component->title} tidak mencukupi.", 422);
+            if (! $product->unlimited_stock) {
+                foreach ($product->components as $component) {
+                    if ($component->unlimited_stock) {
+                        continue;
+                    }
+
+                    $needed = (float) $component->pivot->qty * $validated['qty'];
+                    $avail = (int) ($component->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0);
+                    if ($avail < $needed) {
+                        return $this->error("Stok {$component->title} tidak mencukupi.", 422);
+                    }
                 }
             }
             $sellPrice = (int) $product->components->sum(fn ($c) => $c->sell_price * (float) $c->pivot->qty);
@@ -283,7 +299,7 @@ class PosApiController extends Controller
                 ? (int) ($product->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0)
                 : (int) $product->stock;
 
-            if ($availableStock < $baseQty) {
+            if (! $product->unlimited_stock && $availableStock < $baseQty) {
                 return $this->error("Stok tidak mencukupi. Tersedia: {$availableStock}", 422);
             }
 
@@ -295,6 +311,7 @@ class PosApiController extends Controller
         $cart = Cart::with('product')
             ->where('product_id', $validated['product_id'])
             ->where('cashier_id', $request->user()->id)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->active()
             ->first();
 
@@ -344,7 +361,11 @@ class PosApiController extends Controller
 
         $product = $cart->product;
 
-        if (! $product->is_composite) {
+        if ((int) $cart->warehouse_id !== (int) $warehouseId || ($warehouseId && ! $this->isProductSellableAtWarehouse($product->id, $warehouseId))) {
+            return $this->error('Produk tidak tersedia pada outlet ini.', 422);
+        }
+
+        if (! $product->is_composite && ! $product->unlimited_stock) {
             $baseQty = $this->unitConversionService->toBaseUnit($product, $cart->unit_id, $validated['qty']);
             $availableStock = $warehouseId
                 ? (int) ($product->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0)
@@ -544,11 +565,20 @@ class PosApiController extends Controller
 
                 $carts = Cart::with('product')
                     ->where('cashier_id', $request->user()->id)
+                    ->where('warehouse_id', $activeShift->warehouse_id)
                     ->active()
                     ->get();
 
                 if ($carts->isEmpty()) {
                     throw new \RuntimeException('Keranjang kosong.');
+                }
+
+                $invalidCart = $carts->first(fn (Cart $cart) => $activeShift->warehouse_id
+                    && ! $this->isProductSellableAtWarehouse($cart->product_id, $activeShift->warehouse_id)
+                );
+
+                if ($invalidCart) {
+                    throw new \RuntimeException('Keranjang memuat produk yang tidak tersedia pada outlet ini.');
                 }
 
                 $pricingPreview = $this->pricingService->previewCart($carts, $customer);
@@ -625,11 +655,19 @@ class PosApiController extends Controller
 
                     $product = Product::find($cart->product_id);
 
+                    if ($product->unlimited_stock) {
+                        continue;
+                    }
+
                     if ($product->is_composite) {
                         $product->load('components');
                         foreach ($product->components as $component) {
+                            if ($component->unlimited_stock) {
+                                continue;
+                            }
+
                             $componentQty = (int) round((float) $component->pivot->qty * $cart->qty);
-                            \App\Models\ProductWarehouse::where([
+                            ProductWarehouse::where([
                                 'product_id' => $component->id,
                                 'warehouse_id' => $activeShift->warehouse_id,
                             ])->decrement('stock', $componentQty);
@@ -637,7 +675,7 @@ class PosApiController extends Controller
                         }
                     } else {
                         $baseQty = (int) round($cart->qty * (float) ($cart->conversion_factor ?? 1));
-                        \App\Models\ProductWarehouse::where([
+                        ProductWarehouse::where([
                             'product_id' => $product->id,
                             'warehouse_id' => $activeShift->warehouse_id,
                         ])->decrement('stock', $baseQty);
@@ -667,7 +705,7 @@ class PosApiController extends Controller
             if (str_contains($e->getMessage(), 'Keranjang kosong')) {
                 return $this->error('Keranjang kosong.', 422);
             }
-            if ($e instanceof \Illuminate\Validation\ValidationException) {
+            if ($e instanceof ValidationException) {
                 return $this->validationError($e->errors(), $e->getMessage());
             }
 
@@ -753,5 +791,14 @@ class PosApiController extends Controller
         $transaction->load('details.product', 'customer', 'cashier', 'warehouse', 'receivable', 'bankAccount');
 
         return $this->ok(new TransactionResource($transaction));
+    }
+
+    private function isProductSellableAtWarehouse(int $productId, int $warehouseId): bool
+    {
+        return ProductWarehouse::query()
+            ->where('product_id', $productId)
+            ->where('warehouse_id', $warehouseId)
+            ->where('is_sellable', true)
+            ->exists();
     }
 }

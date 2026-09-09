@@ -206,7 +206,7 @@ class CashierShiftTest extends TestCase
                 'close_notes' => 'Cash count final',
             ]);
 
-        $response->assertRedirect(route('cashier-shifts.show', $shift));
+        $response->assertRedirect(route('cashier-shifts.settlement', $shift));
         $this->assertDatabaseHas('cashier_shifts', [
             'id' => $shift->id,
             'status' => CashierShift::STATUS_CLOSED,
@@ -217,6 +217,20 @@ class CashierShiftTest extends TestCase
             'non_cash_sales_total' => 50000,
             'cash_refund_total' => 10000,
         ]);
+
+        $this->actingAs($cashier)
+            ->get(route('cashier-shifts.settlement', $shift))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/CashierShifts/Settlement')
+                ->where('settlement.shift.id', $shift->id)
+                ->where('settlement.totals.sales_total', 110000)
+                ->where('settlement.totals.refund_total', 10000)
+                ->where('settlement.totals.net_sales_total', 100000)
+                ->where('settlement.totals.items_qty', 1)
+                ->has('settlement.payment_breakdown', 2)
+                ->has('settlement.products', 1)
+                ->has('settlement.transactions', 2)
+                ->has('settlement.returns', 1));
     }
 
     public function test_admin_with_force_close_permission_can_close_other_cashier_shift(): void
@@ -246,7 +260,7 @@ class CashierShiftTest extends TestCase
                 'actual_cash' => 80000,
             ]);
 
-        $response->assertRedirect(route('cashier-shifts.show', $shift));
+        $response->assertRedirect(route('cashier-shifts.settlement', $shift));
         $this->assertDatabaseHas('cashier_shifts', [
             'id' => $shift->id,
             'closed_by' => $admin->id,
@@ -278,6 +292,36 @@ class CashierShiftTest extends TestCase
                 'actual_cash' => 80000,
             ])
             ->assertRedirect(route('password.confirm'));
+    }
+
+    public function test_settlement_is_only_available_after_close_and_only_to_visible_users(): void
+    {
+        $cashier = $this->createUserWithPermissions(['cashier-shifts-access']);
+        $otherCashier = $this->createUserWithPermissions(['cashier-shifts-access']);
+        $shift = CashierShift::create([
+            'user_id' => $cashier->id,
+            'opened_by' => $cashier->id,
+            'opened_at' => now(),
+            'opening_cash' => 50000,
+            'expected_cash' => 50000,
+            'status' => CashierShift::STATUS_OPEN,
+        ]);
+
+        $this->actingAs($cashier)
+            ->get(route('cashier-shifts.settlement', $shift))
+            ->assertStatus(422);
+
+        $shift->update([
+            'status' => CashierShift::STATUS_CLOSED,
+            'closed_at' => now(),
+            'closed_by' => $cashier->id,
+            'actual_cash' => 50000,
+            'cash_difference' => 0,
+        ]);
+
+        $this->actingAs($otherCashier)
+            ->get(route('cashier-shifts.settlement', $shift))
+            ->assertNotFound();
     }
 
     private function createUserWithPermissions(array $permissions): User

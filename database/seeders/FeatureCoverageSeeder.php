@@ -158,6 +158,7 @@ class FeatureCoverageSeeder extends Seeder
             'monthly_sales_target' => ['value' => '15000000', 'description' => 'Target penjualan bulanan'],
             'store_name' => ['value' => 'Toko Maju Bersama', 'description' => 'Nama toko'],
             'store_logo' => ['value' => null, 'description' => 'Logo toko'],
+            'store_logo_white' => ['value' => null, 'description' => 'Logo toko putih untuk latar berwarna'],
             'store_address' => ['value' => 'Jl. Sukajadi No. 88, Bandung', 'description' => 'Alamat lengkap toko'],
             'store_phone' => ['value' => '022-6012345', 'description' => 'Nomor telepon toko'],
             'store_email' => ['value' => 'halo@majubersama.test', 'description' => 'Email toko'],

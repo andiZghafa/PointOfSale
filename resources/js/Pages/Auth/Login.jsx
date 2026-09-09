@@ -3,7 +3,6 @@ import { Head, Link, useForm } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import AuthBotGuardFields from "@/Components/AuthBotGuardFields";
 import {
-    IconShoppingCart,
     IconMail,
     IconLock,
     IconEye,
@@ -36,32 +35,29 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
 
     return (
         <>
-            <Head title={t("auth.login.title")} />
+            <Head title="IDM Point of Sale" />
 
-            <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950">
-                {/* Left - Form */}
-                <div className="flex-1 flex items-center justify-center p-8">
-                    <div className="w-full max-w-md">
+            <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10 dark:bg-slate-950 sm:px-6">
+                <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-200/60 blur-3xl dark:bg-primary-900/30" />
+                <div className="absolute -bottom-28 -right-24 h-80 w-80 rounded-full bg-primary-300/50 blur-3xl dark:bg-primary-800/20" />
+
+                <div className="relative w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl shadow-slate-300/40 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20 sm:p-8">
                         {/* Logo */}
-                        <div className="mb-8">
+                        <div className="mb-8 text-center">
                             <Link
                                 href="/"
-                                className="inline-flex items-center gap-3 mb-6"
+                                className="-mb-2 inline-block h-56 w-56"
                             >
-                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center">
-                                    <IconShoppingCart
-                                        size={24}
-                                        className="text-white"
-                                    />
-                                </div>
-                                <span className="text-2xl font-bold text-slate-900 dark:text-white">
-                                    {t("auth.login.appName")}
-                                </span>
+                                <img
+                                    src="/assets/logo/idm-pos-login.png"
+                                    alt="IDM Point Of Sales"
+                                    className="h-full w-full object-contain"
+                                />
                             </Link>
-                            <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+                            <h1 className="text-xl font-bold text-slate-900 dark:text-white">
                                 {t("auth.login.subtitle")}
                             </h1>
-                            <p className="mt-2 text-slate-600 dark:text-slate-400">
+                            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                                 {t("auth.login.description")}
                             </p>
                         </div>
@@ -223,32 +219,6 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
                                 </p>
                             )}
                         </form>
-                    </div>
-                </div>
-
-                {/* Right - Image/Decoration */}
-                <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary-500 to-primary-700 items-center justify-center p-12">
-                    <div className="max-w-md text-center text-white">
-                        <div className="w-24 h-24 rounded-2xl bg-white/20 flex items-center justify-center mx-auto mb-8">
-                            <IconShoppingCart size={48} />
-                        </div>
-                        <h2 className="text-3xl font-bold mb-4">
-                            {t("auth.login.heroTitle")}
-                        </h2>
-                        <p className="text-lg opacity-90">
-                            {t("auth.login.heroDescription")}
-                        </p>
-                        <div className="mt-8 flex flex-wrap justify-center gap-3">
-                            {t("auth.login.features", { returnObjects: true }).map((feature, i) => (
-                                <span
-                                    key={i}
-                                    className="px-4 py-2 bg-white/20 rounded-full text-sm font-medium"
-                                >
-                                    {feature}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
                 </div>
             </div>
         </>

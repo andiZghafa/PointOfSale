@@ -31,12 +31,12 @@ export default function Sidebar({ sidebarOpen }) {
             {/* Logo */}
             <div className="flex items-center justify-center h-16 border-b border-slate-100 dark:border-slate-800">
                 {sidebarOpen ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-4">
                         {storeLogo ? (
                             <img
                                 src={storeLogo}
                                 alt={storeName}
-                                className="w-10 h-10  object-cover"
+                                className="h-11 w-full max-w-[190px] object-contain"
                             />
                         ) : (
                             <div className="w-10 h-10  bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
@@ -45,16 +45,18 @@ export default function Sidebar({ sidebarOpen }) {
                                 </span>
                             </div>
                         )}
-                        <span className="text-xl font-bold text-slate-800 dark:text-white truncate">
-                            {storeName}
-                        </span>
+                        {!storeLogo && (
+                            <span className="truncate text-xl font-bold text-slate-800 dark:text-white">
+                                {storeName}
+                            </span>
+                        )}
                     </div>
                 ) : (
                     storeLogo ? (
                         <img
                             src={storeLogo}
                             alt={storeName}
-                            className="w-9 h-9 rounded-md object-cover"
+                            className="h-10 w-14 object-contain"
                         />
                     ) : (
                         <div className="w-9 h-9 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">

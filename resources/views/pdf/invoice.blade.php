@@ -56,8 +56,8 @@
         }
 
         .logo {
-            width: 52px;
-            height: 52px;
+            width: 180px;
+            height: 58px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -166,7 +166,7 @@
     <table class="header" style="width:100%; table-layout:fixed;">
         <td style="width:60%; vertical-align:top;">
             <div class="store">
-                <div class="logo" style="width:60px;height:60px;">
+                <div class="logo">
                     @if ($store['logo_data'])
                         <img src="{{ $store['logo_data'] }}" alt="{{ $store['name'] }}">
                     @elseif($store['logo'])

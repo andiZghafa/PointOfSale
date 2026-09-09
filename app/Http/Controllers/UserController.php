@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UserRequest;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -23,9 +24,9 @@ class UserController extends Controller
     {
         // get all users data
         $users = User::query()
-            ->with('roles')
+            ->with(['roles', 'warehouse:id,code,name'])
             ->when(request()->search, fn ($query) => $query->where('name', 'like', '%'.request()->search.'%'))
-            ->select('id', 'name', 'avatar', 'email')
+            ->select('id', 'warehouse_id', 'name', 'avatar', 'email')
             ->latest()
             ->paginate(7)
             ->withQueryString();
@@ -50,6 +51,7 @@ class UserController extends Controller
         // render view
         return Inertia::render('Dashboard/Users/Create', [
             'roles' => $roles,
+            'warehouses' => $this->activeWarehouses(),
         ]);
     }
 
@@ -70,6 +72,7 @@ class UserController extends Controller
             'email' => $request->email,
             'password' => bcrypt($request->password),
             'avatar' => $avatarPath,
+            'warehouse_id' => $request->warehouse_id,
         ]);
 
         // assign role to user
@@ -108,6 +111,7 @@ class UserController extends Controller
         // render view
         return Inertia::render('Dashboard/Users/Edit', [
             'roles' => $roles,
+            'warehouses' => $this->activeWarehouses(),
             'user' => $user,
         ]);
     }
@@ -144,6 +148,7 @@ class UserController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'avatar' => $avatarPath,
+            'warehouse_id' => $request->warehouse_id,
         ]);
 
         // assign role to user
@@ -205,8 +210,17 @@ class UserController extends Controller
         return [
             'name' => $user->name,
             'email' => $user->email,
+            'warehouse_id' => $user->warehouse_id,
             'avatar_changed' => $avatarChanged,
             'roles' => array_values($roles),
         ];
+    }
+
+    private function activeWarehouses()
+    {
+        return Warehouse::active()
+            ->orderBy('sort_order')
+            ->orderBy('code')
+            ->get(['id', 'code', 'name']);
     }
 }

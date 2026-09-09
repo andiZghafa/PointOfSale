@@ -31,7 +31,7 @@ class Warehouse extends Model
     public function products(): BelongsToMany
     {
         return $this->belongsToMany(Product::class)
-            ->withPivot('stock')
+            ->withPivot(['stock', 'is_sellable'])
             ->using(ProductWarehouse::class)
             ->withTimestamps();
     }

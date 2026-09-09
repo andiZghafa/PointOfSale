@@ -70,6 +70,8 @@ export default function Print({ transaction }) {
         () => ({
             name: storeProfile?.name || "Toko Anda",
             logo: storeProfile?.logo || null,
+            logoWhite:
+                storeProfile?.logo_white || "/assets/logo/injourney-white.png",
             address: storeProfile?.address || "",
             phone: storeProfile?.phone || "",
             email: storeProfile?.email || "",
@@ -359,15 +361,15 @@ export default function Print({ transaction }) {
                     {printMode === "invoice" && (
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xl print:shadow-none print:border-slate-300">
                             {/* Header */}
-                            <div className="bg-gradient-to-r from-primary-500 to-primary-700 px-4 sm:px-6 py-5 sm:py-6 text-white print:bg-slate-100 print:text-slate-900">
+                            <div className="invoice-brand-header bg-gradient-to-r from-primary-500 to-primary-700 px-4 sm:px-6 py-5 sm:py-6 text-white">
                                 <div className="flex flex-col items-center text-center gap-4 sm:gap-5 sm:grid sm:grid-cols-[1.4fr,1fr] sm:text-left sm:items-start">
                                     <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2 sm:gap-3 min-w-0">
-                                        <div className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center p-1 flex-shrink-0">
-                                            {store.logo ? (
+                                        <div className="flex h-12 w-36 flex-shrink-0 items-center justify-center sm:h-14 sm:w-44">
+                                            {store.logoWhite ? (
                                                 <img
-                                                    src={store.logo}
+                                                    src={store.logoWhite}
                                                     alt={store.name}
-                                                    className="max-w-full max-h-full object-contain"
+                                                    className="h-full w-full object-contain object-left"
                                                 />
                                             ) : (
                                                 <span className="text-lg font-bold text-white print:text-slate-800">
@@ -375,7 +377,7 @@ export default function Print({ transaction }) {
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="text-white print:text-slate-800 space-y-1 min-w-0 text-center sm:text-left">
+                                        <div className="min-w-0 space-y-1 text-center text-white sm:text-left">
                                             <p className="text-base sm:text-lg font-bold leading-tight">
                                                 {store.name}
                                             </p>
@@ -426,6 +428,17 @@ export default function Print({ transaction }) {
                                     </div>
                                 </div>
                             </div>
+
+                            <style>{`
+                                @media print {
+                                    .invoice-brand-header {
+                                        background: linear-gradient(90deg, #9fbb3c, #5c6e26) !important;
+                                        color: white !important;
+                                        -webkit-print-color-adjust: exact;
+                                        print-color-adjust: exact;
+                                    }
+                                }
+                            `}</style>
 
                             {/* Info Grid */}
                             <div className="grid md:grid-cols-2 gap-4 sm:gap-6 px-4 sm:px-6 py-4 sm:py-6 border-b border-slate-100 dark:border-slate-800">

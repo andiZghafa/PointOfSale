@@ -26,6 +26,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected $fillable = [
         'name',
+        'warehouse_id',
         'email',
         'password',
         'avatar',
@@ -51,6 +52,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'warehouse_id' => 'integer',
             'password' => 'hashed',
         ];
     }
@@ -120,6 +122,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function cashierShifts()
     {
         return $this->hasMany(CashierShift::class);
+    }
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function auditLogs()

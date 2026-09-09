@@ -9,6 +9,7 @@ import {
     IconClockHour4,
     IconEye,
     IconHistory,
+    IconPrinter,
     IconUser,
 } from "@tabler/icons-react";
 
@@ -34,12 +35,15 @@ export default function Index({
     cashiers = [],
     activeShift = null,
     warehouses = [],
+    assignedWarehouseId = null,
 }) {
     const { auth, errors } = usePage().props;
     const { can } = useAuthorization();
     const [openingCash, setOpeningCash] = useState("");
     const [notes, setNotes] = useState("");
-    const [warehouseId, setWarehouseId] = useState(warehouses.length > 0 ? warehouses[0].id : "");
+    const [warehouseId, setWarehouseId] = useState(
+        assignedWarehouseId || (warehouses.length > 0 ? warehouses[0].id : "")
+    );
     const canOpenShift = can("cashier-shifts-open");
 
     const currentFilters = useMemo(
@@ -141,6 +145,7 @@ export default function Index({
                                 <select
                                     value={warehouseId}
                                     onChange={(event) => setWarehouseId(event.target.value)}
+                                    disabled={Boolean(assignedWarehouseId)}
                                     className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                 >
                                     {warehouses.map((w) => (
@@ -149,6 +154,11 @@ export default function Index({
                                         </option>
                                     ))}
                                 </select>
+                                {assignedWarehouseId && (
+                                    <p className="mt-2 text-xs text-slate-500">
+                                        Outlet dikunci sesuai penempatan akun kasir.
+                                    </p>
+                                )}
                             </div>
                             <div className="md:col-span-2">
                                 <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -274,7 +284,7 @@ export default function Index({
                                 <Table.Th>Tutup</Table.Th>
                                 <Table.Th>Expected Cash</Table.Th>
                                 <Table.Th>Selisih</Table.Th>
-                                <Table.Th className="w-24 text-center">Aksi</Table.Th>
+                                <Table.Th className="w-32 text-center">Aksi</Table.Th>
                             </tr>
                         </Table.Thead>
                         <Table.Tbody>
@@ -316,13 +326,25 @@ export default function Index({
                                                 ? "-"
                                                 : formatCurrency(shift.cash_difference)}
                                         </Table.Td>
-                                        <Table.Td className="text-center">
-                                            <Link
-                                                href={route("cashier-shifts.show", shift.id)}
-                                                className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-primary-700 dark:hover:text-primary-400"
-                                            >
-                                                <IconEye size={18} />
-                                            </Link>
+                                        <Table.Td>
+                                            <div className="flex items-center justify-center gap-2">
+                                                <Link
+                                                    href={route("cashier-shifts.show", shift.id)}
+                                                    className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-primary-700 dark:hover:text-primary-400"
+                                                    title="Lihat detail shift"
+                                                >
+                                                    <IconEye size={18} />
+                                                </Link>
+                                                {shift.status !== "open" && (
+                                                    <Link
+                                                        href={route("cashier-shifts.settlement", shift.id)}
+                                                        className="inline-flex rounded-xl border border-primary-200 bg-primary-50 p-2 text-primary-600 transition hover:border-primary-400 hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-950/30 dark:text-primary-400"
+                                                        title="Cetak settlement"
+                                                    >
+                                                        <IconPrinter size={18} />
+                                                    </Link>
+                                                )}
+                                            </div>
                                         </Table.Td>
                                     </tr>
                                 ))

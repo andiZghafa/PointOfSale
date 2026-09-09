@@ -8,7 +8,7 @@
         .sheet { max-width: 900px; margin: 0 auto; background:white; border:1px solid #e2e8f0; border-radius:14px; padding:18px 20px; }
         .header { display:flex; justify-content: space-between; align-items: flex-start; gap:16px; border-bottom:1px solid #e2e8f0; padding-bottom:12px; }
         .store { display:flex; gap:12px; align-items:center; flex:1; min-width:0; }
-        .logo { width:52px; height:52px; display:flex; align-items:center; justify:center; overflow:hidden; }
+        .logo { width:170px; height:56px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
         .logo img { max-width:100%; max-height:100%; object-fit:contain; }
         .store-info { line-height:1.4; }
         .store-name { font-weight:700; font-size:17px; }

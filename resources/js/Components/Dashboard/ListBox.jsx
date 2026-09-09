@@ -7,24 +7,24 @@ export default function ListBox({ selected, data, setSelected, label, errors }) 
         selected.length >= 4 ? `jumlah hak akses terpilih ${selected.length}` :
             selected.map((item) => item.name).join(', ')
         :
-        'Pilh Hak Akses'
+        'Pilih Hak Akses'
 
     return (
         <div className='flex flex-col gap-2'>
             <label className='text-gray-600 text-sm'>{label}</label>
             <Listbox value={selected} onChange={setSelected} multiple by="id">
-                <Listbox.Button className={'w-full px-3 py-1.5 border text-sm rounded-md focus:outline-none focus:ring-0 flex justify-between items-center gap-8 bg-white text-gray-700 focus:border-gray-200 border-gray-200 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-gray-700 dark:border-gray-800'}>
-                    {preview}
-                    <IconChevronDown size={20} strokeWidth={1.5} />
+                <Listbox.Button className={'flex w-full items-center justify-between gap-3 rounded-md border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-700 focus:border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-gray-700'}>
+                    <span className="min-w-0 truncate">{preview}</span>
+                    <IconChevronDown className="shrink-0" size={20} strokeWidth={1.5} />
                 </Listbox.Button>
-                <Listbox.Options className={' p-4 border rounded-lg flex flex-wrap gap-2 bg-gray-100 dark:border-gray-900 dark:bg-gray-950'}>
+                <Listbox.Options className={'grid max-h-80 grid-cols-1 gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-gray-100 p-3 focus:outline-none dark:border-gray-900 dark:bg-gray-950 sm:grid-cols-2'}>
                     {data.map((item) => (
-                        <Listbox.Option key={item.id} value={item}>
-                            {({ selected }) => (
+                        <Listbox.Option key={item.id} value={item} className="min-w-0">
+                            {({ active, selected }) => (
                                 <div
-                                    className='text-sm cursor-pointer px-3 py-1.5 rounded-lg flex items-center gap-2 bg-white text-gray-700 hover:bg-gray-200 border dark:bg-gray-900 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 '>
-                                    {selected ? <IconCircleFilled size={15} strokeWidth={1.5} className='text-teal-500' /> : <IconCircle size={15} strokeWidth={1.5} />}
-                                    {item.name}
+                                    className={`flex h-full cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition-colors dark:border-gray-800 ${active ? 'bg-primary-50 text-primary-800 dark:bg-primary-950/40 dark:text-primary-300' : 'bg-white text-gray-700 dark:bg-gray-900 dark:text-gray-400'}`}>
+                                    {selected ? <IconCircleFilled size={15} strokeWidth={1.5} className='mt-0.5 shrink-0 text-primary-500' /> : <IconCircle size={15} strokeWidth={1.5} className="mt-0.5 shrink-0" />}
+                                    <span className="min-w-0 break-words">{item.name}</span>
                                 </div>
                             )}
                         </Listbox.Option>

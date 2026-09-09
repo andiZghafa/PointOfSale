@@ -89,13 +89,13 @@ export default function POSLayout({ children }) {
                     </button>
 
                     {/* Logo */}
-                    <Link href={route("dashboard")} className="flex items-center gap-2">
-                        <div className="w-9 h-9 flex items-center justify-center overflow-hidden">
+                    <Link href={route("dashboard")} className="flex min-w-0 items-center gap-2">
+                        <div className={`${storeProfile?.logo ? "w-28 sm:w-40" : "w-9"} h-10 flex items-center justify-center overflow-hidden transition-all`}>
                             {storeProfile?.logo ? (
                                 <img
                                     src={storeProfile.logo}
                                     alt={storeProfile?.name || "Store"}
-                                    className="w-full h-full object-contain"
+                                    className="h-full w-full object-contain object-left"
                                 />
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center bg-primary-600 text-white font-bold text-sm">
@@ -103,9 +103,11 @@ export default function POSLayout({ children }) {
                                 </div>
                             )}
                         </div>
-                        <span className="hidden sm:block text-lg font-bold text-slate-800 dark:text-white">
-                            {storeProfile?.name || "KASIR"}
-                        </span>
+                        {!storeProfile?.logo && (
+                            <span className="hidden text-lg font-bold text-slate-800 dark:text-white sm:block">
+                                {storeProfile?.name || "KASIR"}
+                            </span>
+                        )}
                     </Link>
 
                     {/* Divider */}

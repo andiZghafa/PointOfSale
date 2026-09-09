@@ -38,7 +38,7 @@ class WarehouseController extends Controller
         $productIds = Product::pluck('id');
         $warehouse->products()->syncWithPivotValues(
             $productIds,
-            ['stock' => 0]
+            ['stock' => 0, 'is_sellable' => false]
         );
 
         return back()->with('success', 'Gudang berhasil ditambahkan.');

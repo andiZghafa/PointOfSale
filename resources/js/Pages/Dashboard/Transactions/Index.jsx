@@ -129,7 +129,7 @@ export default function Index({
             );
 
             if (product) {
-                if (product.stock > 0) {
+                if (product.unlimited_stock || product.stock > 0) {
                     handleAddToCart(product);
                     toast.success(`${product.title} ditambahkan (barcode)`);
                 } else {

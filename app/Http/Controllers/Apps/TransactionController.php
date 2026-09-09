@@ -46,13 +46,15 @@ class TransactionController extends Controller
      */
     public function index()
     {
-        $userId = auth()->user()->id;
+        $user = auth()->user();
+        $userId = $user->id;
         $activeShift = $this->cashierShiftService->getActiveShiftForUser($userId);
-        $warehouseId = $activeShift?->warehouse_id;
+        $warehouseId = $activeShift?->warehouse_id ?? $user->warehouse_id;
 
         // Get active cart items (not held)
         $carts = Cart::with('product')
             ->where('cashier_id', $userId)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->active()
             ->latest()
             ->get();
@@ -64,6 +66,7 @@ class TransactionController extends Controller
         // Get held carts grouped by hold_id
         $heldCarts = Cart::with('product:id,title,sell_price,image')
             ->where('cashier_id', $userId)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->held()
             ->get()
             ->groupBy('hold_id')
@@ -85,12 +88,17 @@ class TransactionController extends Controller
 
         // get products with stock > 0 in active warehouse
         $products = Product::with('category:id,name')
-            ->select('id', 'barcode', 'title', 'description', 'image', 'buy_price', 'sell_price', 'stock', 'category_id')
+            ->select('id', 'barcode', 'title', 'description', 'image', 'buy_price', 'sell_price', 'stock', 'unlimited_stock', 'category_id')
             ->when($warehouseId, function ($q) use ($warehouseId) {
-                $q->whereHas('warehouses', fn ($w) => $w->where('product_warehouse.warehouse_id', $warehouseId)
-                    ->where('product_warehouse.stock', '>', 0));
-            }, function ($q) {
-                $q->where('stock', '>', 0);
+                $q->availableAtWarehouse($warehouseId);
+            }, function ($q) use ($activeShift, $user) {
+                if (! $activeShift && ! $user->isSuperAdmin()) {
+                    return $q->whereRaw('1 = 0');
+                }
+
+                $q->where(fn ($stockQuery) => $stockQuery
+                    ->where('unlimited_stock', true)
+                    ->orWhere('stock', '>', 0));
             })
             ->orderBy('title')
             ->get();
@@ -113,6 +121,7 @@ class TransactionController extends Controller
 
         // get all categories
         $categories = Category::select('id', 'name', 'image')
+            ->whereIn('id', $products->pluck('category_id')->filter()->unique())
             ->orderBy('name')
             ->get();
 
@@ -158,11 +167,13 @@ class TransactionController extends Controller
      */
     public function searchProduct(Request $request)
     {
-        $activeShift = $this->cashierShiftService->getActiveShiftForUser(auth()->user()->id);
-        $warehouseId = $activeShift?->warehouse_id;
+        $user = auth()->user();
+        $activeShift = $this->cashierShiftService->getActiveShiftForUser($user->id);
+        $warehouseId = $activeShift?->warehouse_id ?? $user->warehouse_id;
 
         $product = Product::where('barcode', $request->barcode)
-            ->whereHas('warehouses', fn ($q) => $q->where('product_warehouse.warehouse_id', $warehouseId))
+            ->when($warehouseId, fn ($query) => $query->availableAtWarehouse($warehouseId))
+            ->when(! $warehouseId && ! $activeShift && ! $user->isSuperAdmin(), fn ($query) => $query->whereRaw('1 = 0'))
             ->first();
 
         if ($product) {
@@ -202,6 +213,7 @@ class TransactionController extends Controller
 
         $carts = Cart::with('product.category')
             ->where('cashier_id', $request->user()->id)
+            ->when($this->cashierShiftService->getActiveShiftForUser($request->user()->id)?->warehouse_id, fn ($query, $warehouseId) => $query->where('warehouse_id', $warehouseId))
             ->active()
             ->latest()
             ->get();
@@ -230,25 +242,35 @@ class TransactionController extends Controller
         $activeShift = $this->cashierShiftService->getActiveShiftForUser(auth()->user()->id);
         $warehouseId = $activeShift?->warehouse_id;
 
-        $product = Product::whereId($request->product_id)->first();
+        $product = Product::whereId($request->product_id)
+            ->when($warehouseId, fn ($query) => $query->sellableAtWarehouse($warehouseId))
+            ->first();
 
         if (! $product) {
-            return redirect()->back()->with('error', 'Product not found.');
+            return redirect()->back()->with('error', 'Produk tidak tersedia pada outlet ini.');
         }
 
         // Composite: check component stock
         if ($product->is_composite) {
             $product->load('components');
-            foreach ($product->components as $component) {
-                $needed = (float) $component->pivot->qty * $request->qty;
-                $whProduct = $component->warehouses()->where('warehouse_id', $warehouseId)->first();
-                $avail = $whProduct?->pivot->stock ?? 0;
-                if ($avail < $needed) {
-                    return redirect()->back()->with('error', "Stok {$component->title} tidak mencukupi.");
+            if (! $product->unlimited_stock) {
+                foreach ($product->components as $component) {
+                    if ($component->unlimited_stock) {
+                        continue;
+                    }
+
+                    $needed = (float) $component->pivot->qty * $request->qty;
+                    $whProduct = $component->warehouses()->where('warehouse_id', $warehouseId)->first();
+                    $avail = $whProduct?->pivot->stock ?? 0;
+                    if ($avail < $needed) {
+                        return redirect()->back()->with('error', "Stok {$component->title} tidak mencukupi.");
+                    }
                 }
             }
             // Composite price = sum component prices
             $sellPrice = (int) $product->components->sum(fn ($c) => $c->sell_price * (float) $c->pivot->qty);
+            $unitId = null;
+            $conversionFactor = 1;
         } else {
             $unitId = (int) ($request->unit_id ?: $product->baseUnit()?->id ?: 1);
             $unitConversion = app(UnitConversionService::class);
@@ -258,7 +280,7 @@ class TransactionController extends Controller
                 ? (int) ($product->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0)
                 : (int) $product->stock;
 
-            if ($availableStock < $baseQty) {
+            if (! $product->unlimited_stock && $availableStock < $baseQty) {
                 return redirect()->back()->with('error', 'Stok tidak mencukupi.');
             }
 
@@ -266,13 +288,10 @@ class TransactionController extends Controller
             $pu = $product->units()->where('unit_id', $unitId)->first();
             $conversionFactor = $pu?->pivot->conversion_factor ?? 1;
         }
-        if (! isset($conversionFactor)) {
-            $conversionFactor = 1;
-        }
-
         $cart = Cart::with('product')
             ->where('product_id', $request->product_id)
             ->where('cashier_id', auth()->user()->id)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->active()
             ->first();
 
@@ -303,7 +322,10 @@ class TransactionController extends Controller
      */
     public function destroyCart($cart_id)
     {
-        $cart = Cart::with('product')->whereId($cart_id)->first();
+        $cart = Cart::with('product')
+            ->whereId($cart_id)
+            ->where('cashier_id', auth()->user()->id)
+            ->first();
 
         if ($cart) {
             $cart->delete();
@@ -334,6 +356,7 @@ class TransactionController extends Controller
 
         $cart = Cart::with('product')->whereId($cart_id)
             ->where('cashier_id', auth()->user()->id)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->first();
 
         if (! $cart) {
@@ -343,16 +366,24 @@ class TransactionController extends Controller
             ], 404);
         }
 
-        // Check stock availability
-        $availableStock = $warehouseId
-            ? (int) ($cart->product->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0)
-            : (int) $cart->product->stock;
-
-        if ($availableStock < $request->qty) {
+        if ($warehouseId && ! $this->isProductSellableAtWarehouse($cart->product_id, $warehouseId)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Stok tidak mencukupi. Tersedia: '.$availableStock,
+                'message' => 'Produk tidak tersedia pada outlet ini.',
             ], 422);
+        }
+
+        if (! $cart->product->unlimited_stock) {
+            $availableStock = $warehouseId
+                ? (int) ($cart->product->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0)
+                : (int) $cart->product->stock;
+
+            if ($availableStock < $request->qty) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Stok tidak mencukupi. Tersedia: '.$availableStock,
+                ], 422);
+            }
         }
 
         // Update quantity and price
@@ -378,6 +409,7 @@ class TransactionController extends Controller
 
         // Get active cart items
         $activeCarts = Cart::where('cashier_id', $userId)
+            ->where('warehouse_id', $this->cashierShiftService->getActiveShiftForUser($userId)?->warehouse_id)
             ->active()
             ->get();
 
@@ -394,6 +426,7 @@ class TransactionController extends Controller
 
         // Mark all active cart items as held
         Cart::where('cashier_id', $userId)
+            ->where('warehouse_id', $this->cashierShiftService->getActiveShiftForUser($userId)?->warehouse_id)
             ->active()
             ->update([
                 'hold_id' => $holdId,
@@ -436,6 +469,18 @@ class TransactionController extends Controller
                 'success' => false,
                 'message' => 'Transaksi ditahan tidak ditemukan',
             ], 404);
+        }
+
+        $warehouseId = $this->cashierShiftService->getActiveShiftForUser($userId)?->warehouse_id;
+        $invalidHeldCart = $heldCarts->first(fn (Cart $cart) => (int) $cart->warehouse_id !== (int) $warehouseId
+            || ($warehouseId && ! $this->isProductSellableAtWarehouse($cart->product_id, $warehouseId))
+        );
+
+        if ($invalidHeldCart) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Transaksi tertahan berasal dari outlet lain atau memuat produk yang sudah dinonaktifkan.',
+            ], 422);
         }
 
         // Resume by clearing hold info
@@ -494,6 +539,7 @@ class TransactionController extends Controller
 
         $heldCarts = Cart::with('product:id,title,sell_price,image')
             ->where('cashier_id', $userId)
+            ->where('warehouse_id', $this->cashierShiftService->getActiveShiftForUser($userId)?->warehouse_id)
             ->held()
             ->get()
             ->groupBy('hold_id')
@@ -592,11 +638,20 @@ class TransactionController extends Controller
 
             $carts = Cart::with('product')
                 ->where('cashier_id', auth()->user()->id)
+                ->where('warehouse_id', $activeShift->warehouse_id)
                 ->active()
                 ->get();
 
             if ($carts->isEmpty()) {
                 abort(422, 'Keranjang kosong.');
+            }
+
+            $invalidCart = $carts->first(fn (Cart $cart) => $activeShift->warehouse_id
+                && ! $this->isProductSellableAtWarehouse($cart->product_id, $activeShift->warehouse_id)
+            );
+
+            if ($invalidCart) {
+                abort(422, 'Keranjang memuat produk yang tidak tersedia pada outlet ini.');
             }
 
             $pricingPreview = $this->pricingService->previewCart($carts, $customer);
@@ -675,9 +730,17 @@ class TransactionController extends Controller
 
                 $product = Product::find($cart->product_id);
 
+                if ($product->unlimited_stock) {
+                    continue;
+                }
+
                 if ($product->is_composite) {
                     $product->load('components');
                     foreach ($product->components as $component) {
+                        if ($component->unlimited_stock) {
+                            continue;
+                        }
+
                         $componentQty = (int) round((float) $component->pivot->qty * $cart->qty);
                         ProductWarehouse::where([
                             'product_id' => $component->id,
@@ -889,5 +952,14 @@ class TransactionController extends Controller
         return redirect()
             ->back()
             ->with('success', "Pembayaran untuk invoice {$transaction->invoice} berhasil dikonfirmasi.");
+    }
+
+    private function isProductSellableAtWarehouse(int $productId, int $warehouseId): bool
+    {
+        return ProductWarehouse::query()
+            ->where('product_id', $productId)
+            ->where('warehouse_id', $warehouseId)
+            ->where('is_sellable', true)
+            ->exists();
     }
 }

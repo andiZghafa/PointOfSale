@@ -377,7 +377,7 @@ export default function PayableShow({ payable, bankAccounts = [] }) {
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 print-area">
                         <div className="flex items-start justify-between gap-4">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-12 h-12 border border-slate-200 rounded-md flex items-center justify-center overflow-hidden">
+                                        <div className="h-14 w-44 overflow-hidden rounded-md border border-slate-200 p-1 flex items-center justify-center">
                                             {storeProfile?.logo ? (
                                                 <img
                                                     src={storeProfile.logo}

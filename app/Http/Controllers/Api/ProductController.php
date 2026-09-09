@@ -53,19 +53,26 @@ class ProductController extends Controller
             'buy_price' => ['required', 'numeric', 'min:0'],
             'sell_price' => ['required', 'numeric', 'min:0'],
             'stock' => ['nullable', 'integer', 'min:0'],
+            'unlimited_stock' => ['nullable', 'boolean'],
             'min_stock' => ['nullable', 'integer', 'min:0'],
             'max_stock' => ['nullable', 'integer', 'min:0'],
             'tax_type' => ['nullable', 'in:exclusive,inclusive'],
             'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'image' => ['nullable', 'string', 'max:255'],
             'is_composite' => ['nullable', 'boolean'],
+            'warehouse_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('warehouses', 'id')->where('is_active', true),
+            ],
         ]);
 
         $product = Product::create([
-            ...$validated,
+            ...collect($validated)->except('warehouse_id')->all(),
             'image' => $validated['image'] ?? '',
             'description' => $validated['description'] ?? '',
             'stock' => $validated['stock'] ?? 0,
+            'unlimited_stock' => $validated['unlimited_stock'] ?? false,
             'min_stock' => $validated['min_stock'] ?? 0,
             'max_stock' => $validated['max_stock'] ?? 0,
             'tax_type' => $validated['tax_type'] ?? 'exclusive',
@@ -73,19 +80,18 @@ class ProductController extends Controller
             'is_composite' => $validated['is_composite'] ?? false,
         ]);
 
-        // Attach to default warehouse (or first) if none given
-        $warehouseId = $request->integer('warehouse_id');
-        if ($warehouseId) {
-            $product->warehouses()->syncWithoutDetaching([
-                $warehouseId => ['stock' => $validated['stock'] ?? 0],
-            ]);
-        } else {
-            $default = Warehouse::active()->orderBy('code')->first();
-            if ($default) {
-                $product->warehouses()->syncWithoutDetaching([
-                    $default->id => ['stock' => $validated['stock'] ?? 0],
-                ]);
-            }
+        $warehouses = Warehouse::active()->orderBy('sort_order')->orderBy('code')->get();
+        $targetWarehouseId = $validated['warehouse_id']
+            ?? $warehouses->firstWhere('type', 'main')?->id
+            ?? $warehouses->first()?->id;
+
+        if ($warehouses->isNotEmpty()) {
+            $product->warehouses()->attach($warehouses->mapWithKeys(fn (Warehouse $warehouse) => [
+                $warehouse->id => [
+                    'stock' => $warehouse->id === $targetWarehouseId ? (int) ($validated['stock'] ?? 0) : 0,
+                    'is_sellable' => $warehouse->id === $targetWarehouseId,
+                ],
+            ])->all());
         }
 
         return $this->created(new ProductResource($product->load('category')), 'Produk berhasil dibuat');
@@ -115,6 +121,7 @@ class ProductController extends Controller
             'buy_price' => ['sometimes', 'numeric', 'min:0'],
             'sell_price' => ['sometimes', 'numeric', 'min:0'],
             'stock' => ['nullable', 'integer', 'min:0'],
+            'unlimited_stock' => ['nullable', 'boolean'],
             'min_stock' => ['nullable', 'integer', 'min:0'],
             'max_stock' => ['nullable', 'integer', 'min:0'],
             'tax_type' => ['nullable', 'in:exclusive,inclusive'],

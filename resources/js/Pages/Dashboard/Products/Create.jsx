@@ -28,6 +28,7 @@ export default function Create({ categories }) {
         buy_price: "",
         sell_price: "",
         stock: "",
+        unlimited_stock: false,
     });
 
     const [selectedCategory, setSelectedCategory] = useState(null);
@@ -214,8 +215,26 @@ export default function Create({ categories }) {
                                     }
                                     errors={errors.stock}
                                     placeholder="0"
+                                    disabled={data.unlimited_stock}
                                 />
                             </div>
+
+                            <label className={`mt-4 flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${data.unlimited_stock ? "border-primary-500 bg-primary-50 dark:bg-primary-950/30" : "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={data.unlimited_stock}
+                                    onChange={(event) => setData("unlimited_stock", event.target.checked)}
+                                    className="mt-1 rounded border-slate-300 text-primary-500 focus:ring-primary-500"
+                                />
+                                <span>
+                                    <span className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                        Stok Unlimited
+                                    </span>
+                                    <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                                        Produk selalu tersedia di POS dan stok tidak akan berkurang saat transaksi.
+                                    </span>
+                                </span>
+                            </label>
 
                             {/* Profit Estimation */}
                             {data.buy_price > 0 && data.sell_price > 0 && (
