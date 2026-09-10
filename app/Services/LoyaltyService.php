@@ -204,6 +204,7 @@ class LoyaltyService
 
         // Calculate tax
         $taxService = app(TaxService::class);
+        $globalTaxRate = $taxService->getDefaultRate();
         $items = data_get($pricingPreview, 'items', []);
         $productIds = collect($items)->pluck('product_id')->filter()->unique()->values();
         $productTaxes = Product::whereIn('id', $productIds)->pluck('tax_rate', 'id');
@@ -217,7 +218,11 @@ class LoyaltyService
             $pid = $item['product_id'] ?? null;
             $lineTotal = (int) ($item['line_total'] ?? 0);
             if ($pid && $lineTotal > 0) {
-                $rate = (float) ($productTaxes[$pid] ?? 11.00);
+                // A global rate of 0 is the store-wide switch for disabling PPN,
+                // including products that still carry an older non-zero rate.
+                $rate = $globalTaxRate <= 0
+                    ? 0.0
+                    : (float) ($productTaxes[$pid] ?? $globalTaxRate);
                 $type = $productTaxTypes[$pid] ?? 'exclusive';
                 $taxResult = $taxService->calculateLineItem($lineTotal, $type, $rate);
                 $taxTotal += $taxResult['tax_amount'];

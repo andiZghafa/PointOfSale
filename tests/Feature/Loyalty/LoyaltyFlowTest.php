@@ -99,6 +99,41 @@ class LoyaltyFlowTest extends TestCase
         );
     }
 
+    public function test_zero_global_tax_rate_disables_tax_for_products_with_an_existing_rate(): void
+    {
+        Setting::set('tax_default_rate', '0');
+
+        $cashier = $this->createUserWithPermissions([
+            'transactions-access',
+            'cashier-shifts-access',
+            'cashier-shifts-open',
+            'cashier-shifts-close',
+        ]);
+        $this->openShiftFor($cashier);
+
+        $product = $this->createProduct();
+        $product->update([
+            'tax_type' => 'exclusive',
+            'tax_rate' => 11,
+        ]);
+
+        Cart::create([
+            'cashier_id' => $cashier->id,
+            'product_id' => $product->id,
+            'qty' => 1,
+            'price' => $product->sell_price,
+        ]);
+
+        $response = $this
+            ->actingAs($cashier)
+            ->postJson(route('transactions.pricing-preview'));
+
+        $response->assertOk();
+        $response->assertJsonPath('data.summary.tax_total', 0);
+        $response->assertJsonPath('data.summary.tax_rate', null);
+        $response->assertJsonPath('data.summary.grand_total', $product->sell_price);
+    }
+
     public function test_checkout_redeems_points_uses_voucher_and_earns_new_points(): void
     {
         $cashier = $this->createUserWithPermissions([
