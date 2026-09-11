@@ -21,7 +21,7 @@ import { useAuthorization } from "@/Utils/authorization";
 export default function Print({ transaction }) {
     const { storeProfile } = usePage().props;
     const { can } = useAuthorization();
-    const [printMode, setPrintMode] = useState("invoice"); // 'invoice' | 'thermal80' | 'thermal58'
+    const [printMode, setPrintMode] = useState("thermal80"); // 'thermal80' | 'invoice' | 'thermal58'
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [isConfirming, setIsConfirming] = useState(false);
     const canConfirmPayment = can("transactions-confirm-payment");
@@ -82,6 +82,7 @@ export default function Print({ transaction }) {
 
     const paymentLabels = {
         cash: "Tunai",
+        edc: "EDC",
         bank_transfer: "Transfer Bank",
         midtrans: "Midtrans",
         xendit: "Xendit",
@@ -172,20 +173,6 @@ export default function Print({ transaction }) {
                             {/* Print Mode Selector */}
                             <div className="flex bg-slate-200 dark:bg-slate-800 rounded-xl p-1 w-full sm:w-auto">
                                 <button
-                                    onClick={() => setPrintMode("invoice")}
-                                    className={`px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                                        printMode === "invoice"
-                                            ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow"
-                                            : "text-slate-500 dark:text-slate-400 hover:text-slate-700"
-                                    }`}
-                                >
-                                    <IconFileInvoice
-                                        size={16}
-                                        className="inline mr-1"
-                                    />
-                                    Invoice
-                                </button>
-                                <button
                                     onClick={() => setPrintMode("thermal80")}
                                     className={`px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                                         printMode === "thermal80"
@@ -198,6 +185,20 @@ export default function Print({ transaction }) {
                                         className="inline mr-1"
                                     />
                                     Struk 80mm
+                                </button>
+                                <button
+                                    onClick={() => setPrintMode("invoice")}
+                                    className={`px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                                        printMode === "invoice"
+                                            ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow"
+                                            : "text-slate-500 dark:text-slate-400 hover:text-slate-700"
+                                    }`}
+                                >
+                                    <IconFileInvoice
+                                        size={16}
+                                        className="inline mr-1"
+                                    />
+                                    Invoice
                                 </button>
                                 <button
                                     onClick={() => setPrintMode("thermal58")}

@@ -6,12 +6,10 @@ use App\Models\Cart;
 use App\Models\CashierShift;
 use App\Models\Category;
 use App\Models\Customer;
-use App\Models\PaymentSetting;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
@@ -186,31 +184,11 @@ class TransactionFlowTest extends TestCase
             });
     }
 
-    public function test_cashier_can_request_midtrans_payment_link(): void
+    public function test_cashier_can_complete_edc_payment_without_customer_or_follow_up_action(): void
     {
         $cashier = $this->createCashier();
         $shift = $this->openShiftFor($cashier);
-        $customer = Customer::create([
-            'name' => 'Tony Midtrans',
-            'no_telp' => 62899000,
-            'address' => 'Jl. Gateway No. 9',
-        ]);
         $product = $this->createProduct();
-
-        PaymentSetting::create([
-            'default_gateway' => 'midtrans',
-            'midtrans_enabled' => true,
-            'midtrans_server_key' => 'server-key',
-            'midtrans_client_key' => 'client-key',
-        ]);
-
-        Http::fake([
-            'https://app.sandbox.midtrans.com/*' => Http::response([
-                'order_id' => 'TRX-MIDTRANS',
-                'redirect_url' => 'https://pay.midtrans.test/invoice',
-                'token' => 'snap-token',
-            ], 200),
-        ]);
 
         $cart = Cart::create([
             'cashier_id' => $cashier->id,
@@ -222,12 +200,11 @@ class TransactionFlowTest extends TestCase
         $response = $this
             ->actingAs($cashier)
             ->post(route('transactions.store'), [
-                'customer_id' => $customer->id,
                 'discount' => 0,
                 'grand_total' => $cart->price,
                 'cash' => 0,
                 'change' => 0,
-                'payment_gateway' => 'midtrans',
+                'payment_method' => 'edc',
             ]);
 
         $transaction = Transaction::latest('id')->first();
@@ -235,13 +212,13 @@ class TransactionFlowTest extends TestCase
         $this->assertNotNull($transaction);
         $response->assertRedirect(route('transactions.print', $transaction->invoice));
         $this->assertSame($shift->id, $transaction->cashier_shift_id);
-        $this->assertSame('midtrans', $transaction->payment_method);
-        $this->assertSame('pending', $transaction->payment_status);
-        $this->assertSame('https://pay.midtrans.test/invoice', $transaction->payment_url);
-        $this->assertSame('TRX-MIDTRANS', $transaction->payment_reference);
-
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'midtrans.com')
-            && $request['transaction_details']['order_id'] === $transaction->invoice);
+        $this->assertNull($transaction->customer_id);
+        $this->assertSame('edc', $transaction->payment_method);
+        $this->assertSame('paid', $transaction->payment_status);
+        $this->assertSame(0, (int) $transaction->cash);
+        $this->assertSame(0, (int) $transaction->change);
+        $this->assertNull($transaction->payment_url);
+        $this->assertNull($transaction->payment_reference);
     }
 
     protected function createCashier(): User

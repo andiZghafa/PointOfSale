@@ -2,24 +2,19 @@
 
 namespace App\Http\Controllers\Apps;
 
-use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
-use App\Models\BankAccount;
 use App\Models\Cart;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\CustomerVoucher;
 use App\Models\DiscountApprovalLog;
-use App\Models\PaymentSetting;
 use App\Models\Product;
 use App\Models\ProductWarehouse;
-use App\Models\Receivable;
 use App\Models\Transaction;
 use App\Models\Warehouse;
 use App\Services\AuditLogService;
 use App\Services\CashierShiftService;
 use App\Services\LoyaltyService;
-use App\Services\Payments\PaymentGatewayManager;
 use App\Services\PricingService;
 use App\Services\UnitConversionService;
 use Illuminate\Database\Eloquent\Builder;
@@ -83,9 +78,6 @@ class TransactionController extends Controller
             })
             ->values();
 
-        // get all customers
-        $customers = Customer::latest()->get();
-
         // get products with stock > 0 in active warehouse
         $products = Product::with('category:id,name')
             ->select('id', 'barcode', 'title', 'description', 'image', 'buy_price', 'sell_price', 'stock', 'unlimited_stock', 'category_id')
@@ -125,37 +117,19 @@ class TransactionController extends Controller
             ->orderBy('name')
             ->get();
 
-        $paymentSetting = PaymentSetting::first();
-
         $carts_total = 0;
         foreach ($carts as $cart) {
             $carts_total += $cart->price;
         }
 
-        $defaultGateway = $paymentSetting?->default_gateway ?? 'cash';
-        if (
-            $defaultGateway !== 'cash'
-            && (! $paymentSetting || ! $paymentSetting->isGatewayReady($defaultGateway))
-        ) {
-            $defaultGateway = 'cash';
-        }
-
-        // Get active bank accounts for bank transfer
-        $bankAccounts = BankAccount::active()->ordered()->get();
-
         return Inertia::render('Dashboard/Transactions/Index', [
             'carts' => $carts,
             'carts_total' => $carts_total,
             'heldCarts' => $heldCarts,
-            'customers' => $customers,
             'products' => $products,
             'categories' => $categories,
             'initialPricingPreview' => $initialPricingPreview,
-            'paymentGateways' => $paymentSetting?->enabledGateways() ?? [],
-            'defaultPaymentGateway' => $defaultGateway,
-            'bankAccounts' => $bankAccounts,
             'shiftSummary' => $this->cashierShiftService->summarizeForDisplay($activeShift),
-            'loyaltyTierOptions' => $this->loyaltyService->tierOptions(),
         ]);
     }
 
@@ -574,29 +548,17 @@ class TransactionController extends Controller
      * @param  mixed  $request
      * @return void
      */
-    public function store(Request $request, PaymentGatewayManager $paymentGatewayManager)
+    public function store(Request $request)
     {
-        $isPayLater = $request->boolean('pay_later');
-        $paymentGateway = $isPayLater ? null : $request->input('payment_gateway');
-        if ($paymentGateway) {
-            $paymentGateway = strtolower($paymentGateway);
-        }
-        $paymentSetting = null;
+        $paymentMethod = strtolower((string) $request->input(
+            'payment_method',
+            $request->input('payment_gateway', 'cash')
+        ));
 
-        if ($isPayLater && ! $request->filled('due_date')) {
+        if (! in_array($paymentMethod, ['cash', 'edc'], true)) {
             return redirect()
                 ->route('transactions.index')
-                ->with('error', 'Tanggal jatuh tempo wajib diisi untuk nota barang.');
-        }
-
-        if ($paymentGateway) {
-            $paymentSetting = PaymentSetting::first();
-
-            if (! $paymentSetting || ! $paymentSetting->isGatewayReady($paymentGateway)) {
-                return redirect()
-                    ->route('transactions.index')
-                    ->with('error', 'Gateway pembayaran belum dikonfigurasi.');
-            }
+                ->with('error', 'Metode pembayaran hanya Tunai atau EDC.');
         }
 
         $length = 10;
@@ -606,7 +568,7 @@ class TransactionController extends Controller
         }
 
         $invoice = 'TRX-'.Str::upper($random);
-        $isCashPayment = empty($paymentGateway) && ! $isPayLater;
+        $isCashPayment = $paymentMethod === 'cash';
         $manualDiscount = max(0, (int) $request->input('discount', 0));
         $shippingCost = max(0, (int) $request->input('shipping_cost', 0));
         $requestedRedeemPoints = max(0, (int) $request->input('redeem_points', 0));
@@ -622,9 +584,8 @@ class TransactionController extends Controller
             $request,
             $invoice,
             $cashAmount,
-            $paymentGateway,
+            $paymentMethod,
             $isCashPayment,
-            $isPayLater,
             $manualDiscount,
             $shippingCost,
             $requestedRedeemPoints,
@@ -685,9 +646,9 @@ class TransactionController extends Controller
                 'customer_voucher_name' => data_get($checkoutPreview, 'voucher.name'),
                 'shipping_cost' => $shippingCost,
                 'grand_total' => $grandTotal,
-                'payment_method' => $isPayLater ? 'pay_later' : ($paymentGateway ?: 'cash'),
-                'payment_status' => $isCashPayment ? 'paid' : ($isPayLater ? 'unpaid' : 'pending'),
-                'bank_account_id' => $paymentGateway === 'bank_transfer' ? $request->bank_account_id : null,
+                'payment_method' => $paymentMethod,
+                'payment_status' => 'paid',
+                'bank_account_id' => null,
                 'tax_rate' => data_get($checkoutPreview, 'summary.tax_rate'),
                 'tax_total' => data_get($checkoutPreview, 'summary.tax_total', 0),
                 'customer_npwp' => $request->customer_npwp,
@@ -762,18 +723,6 @@ class TransactionController extends Controller
 
             $this->loyaltyService->finalizeTransaction($transaction, $customer, $checkoutPreview);
 
-            if ($isPayLater) {
-                Receivable::create([
-                    'customer_id' => $request->customer_id,
-                    'transaction_id' => $transaction->id,
-                    'invoice' => $invoice,
-                    'total' => $grandTotal,
-                    'paid' => 0,
-                    'due_date' => $request->due_date,
-                    'status' => 'unpaid',
-                ]);
-            }
-
             return $transaction->fresh(['customer']);
         });
 
@@ -787,28 +736,13 @@ class TransactionController extends Controller
             DiscountApprovalLog::create([
                 'transaction_id' => $transaction->id,
                 'cashier_id' => auth()->id(),
-                'requested_discount' => $appliedManualDiscount,
+                'requested_discount' => (int) $transaction->discount,
                 'status' => 'pending',
             ]);
 
             return redirect()
                 ->route('transactions.print', $transaction->invoice)
                 ->with('info', 'Transaksi menunggu approval supervisor.');
-        }
-
-        if ($paymentGateway) {
-            try {
-                $paymentResponse = $paymentGatewayManager->createPayment($transaction, $paymentGateway, $paymentSetting);
-
-                $transaction->update([
-                    'payment_reference' => $paymentResponse['reference'] ?? null,
-                    'payment_url' => $paymentResponse['payment_url'] ?? null,
-                ]);
-            } catch (PaymentGatewayException $exception) {
-                return redirect()
-                    ->route('transactions.print', $transaction->invoice)
-                    ->with('error', $exception->getMessage());
-            }
         }
 
         return to_route('transactions.print', $transaction->invoice);

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import DashboardLayout from "@/Layouts/DashboardLayout";
 import { Head, useForm, usePage, Link } from "@inertiajs/react";
 import Input from "@/Components/Dashboard/Input";
@@ -8,7 +8,6 @@ import {
     IconCategory,
     IconDeviceFloppy,
     IconArrowLeft,
-    IconPhoto,
 } from "@tabler/icons-react";
 
 export default function Create() {
@@ -17,18 +16,7 @@ export default function Create() {
     const { data, setData, post, processing } = useForm({
         name: "",
         description: "",
-        image: "",
     });
-
-    const [imagePreview, setImagePreview] = useState(null);
-
-    const handleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setData("image", file);
-            setImagePreview(URL.createObjectURL(file));
-        }
-    };
 
     const submit = (e) => {
         e.preventDefault();
@@ -59,36 +47,7 @@ export default function Create() {
             <form onSubmit={submit}>
                 <div className="max-w-2xl">
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {/* Image */}
-                            <div>
-                                <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                                    <IconPhoto size={16} />
-                                    Gambar
-                                </h3>
-                                <div className="aspect-video rounded-xl bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden mb-3">
-                                    {imagePreview ? (
-                                        <img
-                                            src={imagePreview}
-                                            alt="Preview"
-                                            className="w-full h-full object-cover"
-                                        />
-                                    ) : (
-                                        <IconPhoto
-                                            size={32}
-                                            className="text-slate-400"
-                                        />
-                                    )}
-                                </div>
-                                <Input
-                                    type="file"
-                                    onChange={handleImageChange}
-                                    errors={errors.image}
-                                    accept="image/*"
-                                />
-                            </div>
-
-                            {/* Info */}
+                        <div className="space-y-4">
                             <div className="space-y-4">
                                 <Input
                                     type="text"

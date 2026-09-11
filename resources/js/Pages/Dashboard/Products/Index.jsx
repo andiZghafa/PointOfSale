@@ -9,8 +9,6 @@ import {
     IconTrash,
     IconLayoutGrid,
     IconList,
-    IconPhoto,
-    IconPackage,
     IconSearch,
     IconBarcode,
     IconPrinter,
@@ -20,7 +18,7 @@ import {
 import Search from "@/Components/Dashboard/Search";
 import Table from "@/Components/Dashboard/Table";
 import Pagination from "@/Components/Dashboard/Pagination";
-import { getProductImageUrl } from "@/Utils/imageUrl";
+import InitialVisual from "@/Components/InitialVisual";
 import BarcodePrintModal from "@/Components/Barcode/BarcodePrintModal";
 import { useAuthorization } from "@/Utils/authorization";
 import { router } from "@inertiajs/react";
@@ -56,7 +54,7 @@ function ProductCard({
                     : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
             }`}
         >
-            {/* Product Image */}
+            {/* Product visual */}
             <div className="relative aspect-square bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 {/* Checkbox */}
                 <div className="absolute top-2 left-2 z-10">
@@ -67,22 +65,10 @@ function ProductCard({
                         className="w-5 h-5 rounded border-2 border-white bg-white/80 text-primary-500 focus:ring-primary-500 cursor-pointer shadow-sm"
                     />
                 </div>
-                {product.image ? (
-                    <img
-                        src={getProductImageUrl(product.image)}
-                        alt={product.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconPhoto
-                            size={48}
-                            className="text-slate-300 dark:text-slate-600"
-                            strokeWidth={1}
-                        />
-                    </div>
-                )}
+                <InitialVisual
+                    name={product.title}
+                    className="h-full w-full text-5xl transition-transform duration-300 group-hover:scale-105"
+                />
 
                 {/* Stock Badge */}
                 <div className="absolute top-2 right-2">
@@ -414,20 +400,10 @@ export default function Index({ products }) {
                                         <Table.Td>
                                             <div className="flex items-center gap-3">
                                                 <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
-                                                    {product.image ? (
-                                                        <img
-                                                            src={getProductImageUrl(product.image)}
-                                                            alt={product.title}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center">
-                                                            <IconPackage
-                                                                size={16}
-                                                                className="text-slate-400"
-                                                            />
-                                                        </div>
-                                                    )}
+                                                    <InitialVisual
+                                                        name={product.title}
+                                                        className="h-full w-full text-base"
+                                                    />
                                                 </div>
                                                 <div>
                                                     <p className="text-sm font-medium text-slate-800 dark:text-slate-200">

@@ -11,18 +11,15 @@ import toast from "react-hot-toast";
 import POSLayout from "@/Layouts/POSLayout";
 import ProductGrid from "@/Components/POS/ProductGrid";
 import CartPanel from "@/Components/POS/CartPanel";
-import PaymentPanel from "@/Components/POS/PaymentPanel";
-import CustomerSelect from "@/Components/POS/CustomerSelect";
 import NumpadModal from "@/Components/POS/NumpadModal";
 import HeldTransactions, {
     HoldButton,
 } from "@/Components/POS/HeldTransactions";
 import useBarcodeScanner from "@/Hooks/useBarcodeScanner";
-import { getProductImageUrl } from "@/Utils/imageUrl";
+import InitialVisual from "@/Components/InitialVisual";
 import { useAuthorization } from "@/Utils/authorization";
 import { queueTransaction } from "@/Utils/offlineDb";
 import {
-    IconUser,
     IconShoppingCart,
     IconReceipt,
     IconKeyboard,
@@ -30,7 +27,6 @@ import {
     IconTrash,
     IconCash,
     IconCreditCard,
-    IconBuildingBank,
     IconAlertTriangle,
     IconWallet,
 } from "@tabler/icons-react";
@@ -46,14 +42,9 @@ export default function Index({
     carts = [],
     carts_total = 0,
     heldCarts = [],
-    customers = [],
     products = [],
     categories = [],
     initialPricingPreview = { items: [], summary: {} },
-    paymentGateways = [],
-    defaultPaymentGateway = "cash",
-    bankAccounts = [],
-    loyaltyTierOptions = [],
 }) {
     const {
         auth,
@@ -71,24 +62,16 @@ export default function Index({
     const [isSearching, setIsSearching] = useState(false);
     const [addingProductId, setAddingProductId] = useState(null);
     const [removingItemId, setRemovingItemId] = useState(null);
-    const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [pricingPreview, setPricingPreview] = useState(initialPricingPreview);
     const [isLoadingPricing, setIsLoadingPricing] = useState(false);
     const [discountInput, setDiscountInput] = useState("");
-    const [redeemPointsInput, setRedeemPointsInput] = useState("");
     const [cashInput, setCashInput] = useState("");
     const [shippingInput, setShippingInput] = useState("");
-    const [paymentMethod, setPaymentMethod] = useState(
-        defaultPaymentGateway ?? "cash"
-    );
-    const [payLater, setPayLater] = useState(false);
-    const [dueDate, setDueDate] = useState("");
+    const [paymentMethod, setPaymentMethod] = useState("cash");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [mobileView, setMobileView] = useState("products"); // 'products' | 'cart'
     const [numpadOpen, setNumpadOpen] = useState(false);
     const [showShortcuts, setShowShortcuts] = useState(false);
-    const [selectedBankAccount, setSelectedBankAccount] = useState(null);
-    const [selectedVoucherId, setSelectedVoucherId] = useState("");
     const [openingCashInput, setOpeningCashInput] = useState("");
     const [shiftNotesInput, setShiftNotesInput] = useState("");
     const normalizedSelectedCategory =
@@ -105,11 +88,6 @@ export default function Index({
 
     // Ref for search input to enable keyboard focus
     const searchInputRef = useRef(null);
-
-    // Set default payment method
-    useEffect(() => {
-        setPaymentMethod(defaultPaymentGateway ?? "cash");
-    }, [defaultPaymentGateway]);
 
     useEffect(() => {
         setPricingPreview(initialPricingPreview);
@@ -186,7 +164,7 @@ export default function Index({
         () => Number(pricingPreview?.summary?.grand_total ?? 0),
         [pricingPreview]
     );
-    const isCashPayment = !payLater && paymentMethod === "cash";
+    const isCashPayment = paymentMethod === "cash";
     const cash = useMemo(
         () => (isCashPayment ? Math.max(0, Number(cashInput) || 0) : payable),
         [cashInput, isCashPayment, payable]
@@ -225,11 +203,8 @@ export default function Index({
 
         axios
             .post(route("transactions.pricing-preview"), {
-                customer_id: selectedCustomer?.id ?? null,
                 discount,
                 shipping_cost: shipping,
-                redeem_points: Number(redeemPointsInput || 0),
-                customer_voucher_id: selectedVoucherId || null,
             })
             .then((response) => {
                 if (!cancelled) {
@@ -251,51 +226,27 @@ export default function Index({
             cancelled = true;
         };
     }, [
-        selectedCustomer?.id,
         pricingDependency,
         discount,
         shipping,
-        redeemPointsInput,
-        selectedVoucherId,
     ]);
 
-    useEffect(() => {
-        if (!selectedCustomer?.is_loyalty_member) {
-            setRedeemPointsInput("");
-            setSelectedVoucherId("");
-        }
-    }, [selectedCustomer?.id, selectedCustomer?.is_loyalty_member]);
-
-    useEffect(() => {
-        const eligibleVoucherIds = new Set(
-            (pricingPreview?.eligible_vouchers || []).map((voucher) =>
-                String(voucher.id)
-            )
-        );
-
-        if (selectedVoucherId && !eligibleVoucherIds.has(selectedVoucherId)) {
-            setSelectedVoucherId("");
-        }
-    }, [pricingPreview?.eligible_vouchers, selectedVoucherId]);
-
     // Payment options
-    const paymentOptions = useMemo(() => {
-        const options = Array.isArray(paymentGateways)
-            ? paymentGateways.filter(
-                  (gateway) =>
-                      gateway?.value && gateway.value.toLowerCase() !== "cash"
-              )
-            : [];
-
-        return [
+    const paymentOptions = useMemo(
+        () => [
             {
                 value: "cash",
                 label: "Tunai",
                 description: "Pembayaran tunai langsung di kasir.",
             },
-            ...options,
-        ];
-    }, [paymentGateways]);
+            {
+                value: "edc",
+                label: "EDC",
+                description: "Pembayaran kartu melalui mesin EDC.",
+            },
+        ],
+        []
+    );
 
     // Auto-set cash input for non-cash payment
     useEffect(() => {
@@ -417,8 +368,7 @@ export default function Index({
                     break;
                 case "F2":
                     e.preventDefault();
-                    if (carts.length > 0 && selectedCustomer)
-                        handleSubmitTransaction();
+                    if (carts.length > 0) handleSubmitTransaction();
                     break;
                 case "F3":
                     e.preventDefault();
@@ -440,7 +390,7 @@ export default function Index({
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [carts, selectedCustomer, mobileView, showShortcuts]);
+    }, [carts, mobileView, showShortcuts]);
 
     // Handle remove from cart
     const handleRemoveFromCart = (cartId) => {
@@ -466,25 +416,8 @@ export default function Index({
             return;
         }
 
-        if (!selectedCustomer?.id) {
-            toast.error("Pilih pelanggan terlebih dahulu");
-            return;
-        }
-
-        if (payLater && !dueDate) {
-            toast.error("Isi tanggal jatuh tempo untuk nota barang");
-            return;
-        }
-
-        if (!payLater && isCashPayment && cash < payable) {
+        if (isCashPayment && cash < payable) {
             toast.error("Jumlah pembayaran kurang dari total");
-            return;
-        }
-
-        // Validate bank transfer requires bank selection
-        const isBankTransfer = paymentMethod === "bank_transfer";
-        if (isBankTransfer && !selectedBankAccount) {
-            toast.error("Pilih rekening bank tujuan");
             return;
         }
 
@@ -492,17 +425,11 @@ export default function Index({
 
         if (!navigator.onLine) {
             const payload = {
-                customer_id: selectedCustomer.id,
                 discount,
-                redeem_points: Number(redeemPointsInput || 0),
-                customer_voucher_id: selectedVoucherId || null,
                 shipping_cost: shipping,
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
-                payment_gateway: payLater ? null : isCashPayment ? null : paymentMethod,
-                pay_later: payLater,
-                due_date: payLater ? dueDate : null,
-                bank_account_id: isBankTransfer ? selectedBankAccount : null,
+                payment_method: paymentMethod,
             };
             queueTransaction(payload).then(() => {
                 setCarts([]);
@@ -516,33 +443,19 @@ export default function Index({
         router.post(
             route("transactions.store"),
             {
-                customer_id: selectedCustomer.id,
                 discount,
-                redeem_points: Number(redeemPointsInput || 0),
-                customer_voucher_id: selectedVoucherId || null,
                 shipping_cost: shipping,
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
                 change: isCashPayment ? Math.max(cash - payable, 0) : 0,
-                payment_gateway: payLater ? null : isCashPayment ? null : paymentMethod,
-                bank_account_id: isBankTransfer
-                    ? selectedBankAccount?.id
-                    : null,
-                pay_later: payLater,
-                due_date: dueDate,
+                payment_method: paymentMethod,
             },
             {
                 onSuccess: () => {
                     setDiscountInput("");
-                    setRedeemPointsInput("");
                     setCashInput("");
                     setShippingInput("");
-                    setSelectedCustomer(null);
-                    setSelectedBankAccount(null);
-                    setSelectedVoucherId("");
-                    setPaymentMethod(defaultPaymentGateway ?? "cash");
-                    setPayLater(false);
-                    setDueDate("");
+                    setPaymentMethod("cash");
                     setIsSubmitting(false);
                     toast.success("Transaksi berhasil!");
                 },
@@ -716,19 +629,6 @@ export default function Index({
                     }`}
                     style={{ height: "calc(100vh - 4rem)" }}
                 >
-                    {/* Customer Select - Fixed */}
-                    <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex-shrink-0">
-                        <CustomerSelect
-                            customers={customers}
-                            selected={selectedCustomer}
-                            onSelect={setSelectedCustomer}
-                            placeholder="Pilih pelanggan..."
-                            error={errors?.customer_id}
-                            label="Pelanggan"
-                            tierOptions={loyaltyTierOptions}
-                        />
-                    </div>
-
                     {/* Held Transactions & Alerts */}
                     {heldCarts.length > 0 && (
                         <div className="p-3 border-b border-slate-200 dark:border-slate-800">
@@ -799,24 +699,10 @@ export default function Index({
                                             key={item.id}
                                             className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 group"
                                         >
-                                            <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex-shrink-0">
-                                                {item.product?.image ? (
-                                                    <img
-                                                        src={getProductImageUrl(
-                                                            item.product.image
-                                                        )}
-                                                        alt={item.product.title}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <div className="w-full h-full flex items-center justify-center">
-                                                        <IconShoppingCart
-                                                            size={14}
-                                                            className="text-slate-400"
-                                                        />
-                                                    </div>
-                                                )}
-                                            </div>
+                                            <InitialVisual
+                                                name={item.product?.title || "Produk"}
+                                                className="h-10 w-10 flex-shrink-0 rounded-lg text-base"
+                                            />
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
                                                     {item.product?.title ||
@@ -912,57 +798,6 @@ export default function Index({
 
                         {/* Payment Details - Scrollable */}
                         <div className="p-3 space-y-4">
-                            {/* Pay later toggle */}
-                            <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                                <div>
-                                    <p className="text-sm font-semibold text-slate-800 dark:text-white">
-                                        Bayar Belakangan (Nota Barang)
-                                    </p>
-                                    <p className="text-xs text-slate-500">
-                                        Tidak perlu bayar sekarang, catat sebagai piutang.
-                                    </p>
-                                </div>
-                                <label className="inline-flex items-center cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        className="sr-only"
-                                        checked={payLater}
-                                        onChange={(e) => {
-                                            setPayLater(e.target.checked);
-                                            if (e.target.checked) {
-                                                setSelectedBankAccount(null);
-                                                setPaymentMethod("cash");
-                                            }
-                                        }}
-                                    />
-                                    <span
-                                        className={`w-11 h-6 flex items-center bg-slate-300 rounded-full p-1 transition ${
-                                            payLater ? "bg-primary-500" : ""
-                                        }`}
-                                    >
-                                        <span
-                                            className={`bg-white w-4 h-4 rounded-full shadow transform transition ${
-                                                payLater ? "translate-x-5" : ""
-                                            }`}
-                                        />
-                                    </span>
-                                </label>
-                            </div>
-
-                            {payLater && (
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                                        Tanggal Jatuh Tempo
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={dueDate}
-                                        onChange={(e) => setDueDate(e.target.value)}
-                                        className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                                    />
-                                </div>
-                            )}
-
                             {/* Payment Method Selection */}
                             <div>
                                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
@@ -972,33 +807,24 @@ export default function Index({
                                     {paymentOptions.map((method) => (
                                         <button
                                             key={method.value}
-                                            onClick={() =>
-                                                !payLater &&
-                                                setPaymentMethod(method.value)
-                                            }
-                                            disabled={payLater}
+                                            type="button"
+                                            onClick={() => setPaymentMethod(method.value)}
                                             className={`p-3 rounded-xl border-2 transition-all flex items-center gap-2 ${
-                                                paymentMethod === method.value && !payLater
+                                                paymentMethod === method.value
                                                     ? "border-primary-500 bg-primary-50 dark:bg-primary-950/30"
                                                     : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
-                                            } ${payLater ? "opacity-50 cursor-not-allowed" : ""}`}
+                                            }`}
                                         >
                                             <div
                                                 className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                                                     paymentMethod ===
-                                                        method.value &&
-                                                    !payLater
+                                                        method.value
                                                         ? "bg-primary-500 text-white"
                                                         : "bg-slate-100 dark:bg-slate-800 text-slate-500"
                                                 }`}
                                             >
                                                 {method.value === "cash" ? (
                                                     <IconCash size={16} />
-                                                ) : method.value ===
-                                                  "bank_transfer" ? (
-                                                    <IconBuildingBank
-                                                        size={16}
-                                                    />
                                                 ) : (
                                                     <IconCreditCard size={16} />
                                                 )}
@@ -1019,81 +845,6 @@ export default function Index({
                                     ))}
                                 </div>
                             </div>
-
-                            {/* Bank Selector - Only for bank_transfer */}
-                            {paymentMethod === "bank_transfer" &&
-                                bankAccounts.length > 0 &&
-                                !payLater && (
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                                            Rekening Tujuan
-                                        </label>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                            {bankAccounts.map((bank) => {
-                                                const isActive =
-                                                    selectedBankAccount?.id ===
-                                                    bank.id;
-                                                return (
-                                                    <button
-                                                        key={bank.id}
-                                                        onClick={() =>
-                                                            setSelectedBankAccount(
-                                                                bank
-                                                            )
-                                                        }
-                                                        className={`p-3 rounded-xl border-2 transition-colors flex items-center gap-3 text-left ${
-                                                            isActive
-                                                                ? "border-primary-500 bg-primary-50 dark:bg-primary-950/30"
-                                                                : "border-slate-200 dark:border-slate-700 hover:border-primary-200 dark:hover:border-primary-800"
-                                                        }`}
-                                                    >
-                                                        <div className="w-10 h-10 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden">
-                                                            {bank.logo_url ? (
-                                                                <img
-                                                                    src={
-                                                                        bank.logo_url
-                                                                    }
-                                                                    alt={
-                                                                        bank.bank_name
-                                                                    }
-                                                                    className="max-w-full max-h-full object-contain"
-                                                                />
-                                                            ) : (
-                                                                <IconBuildingBank
-                                                                    size={18}
-                                                                    className="text-slate-500"
-                                                                />
-                                                            )}
-                                                        </div>
-                                                        <div className="flex-1">
-                                                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                                                {
-                                                                    bank.bank_name
-                                                                }
-                                                            </p>
-                                                            <p className="text-xs text-slate-600 dark:text-slate-400">
-                                                                {
-                                                                    bank.account_number
-                                                                }
-                                                            </p>
-                                                            <p className="text-[11px] text-slate-500 dark:text-slate-500">
-                                                                a.n.{" "}
-                                                                {
-                                                                    bank.account_name
-                                                                }
-                                                            </p>
-                                                        </div>
-                                                        {isActive && (
-                                                            <span className="text-[11px] font-semibold text-primary-600">
-                                                                Dipilih
-                                                            </span>
-                                                        )}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
 
                             {/* Quick Amounts - Only for cash */}
                             {paymentMethod === "cash" && (
@@ -1144,86 +895,6 @@ export default function Index({
                                     </div>
                                 </div>
                             )}
-
-                            {selectedCustomer?.is_loyalty_member && (
-                                <div className="rounded-xl border border-primary-200 bg-primary-50 p-3 dark:border-primary-900/40 dark:bg-primary-950/20">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div>
-                                            <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">
-                                                Loyalty Member
-                                            </p>
-                                            <p className="text-xs text-primary-600/80 dark:text-primary-400/80">
-                                                Tier {selectedCustomer.loyalty_tier} | saldo{" "}
-                                                {pricingPreview?.summary
-                                                    ?.available_loyalty_points ??
-                                                    0}{" "}
-                                                poin
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            {selectedCustomer?.is_loyalty_member && (
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                                        Redeem Poin
-                                    </label>
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={redeemPointsInput}
-                                        onChange={(e) =>
-                                            setRedeemPointsInput(
-                                                e.target.value.replace(
-                                                    /[^\d]/g,
-                                                    ""
-                                                )
-                                            )
-                                        }
-                                        placeholder={`Maks ${
-                                            pricingPreview?.summary
-                                                ?.available_loyalty_points ?? 0
-                                        } poin`}
-                                        className="w-full h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                                    />
-                                </div>
-                            )}
-
-                            {selectedCustomer?.is_loyalty_member &&
-                                (pricingPreview?.eligible_vouchers || [])
-                                    .length > 0 && (
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                                            Voucher Customer
-                                        </label>
-                                        <select
-                                            value={selectedVoucherId}
-                                            onChange={(e) =>
-                                                setSelectedVoucherId(
-                                                    e.target.value
-                                                )
-                                            }
-                                            className="w-full h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                                        >
-                                            <option value="">
-                                                Tanpa voucher
-                                            </option>
-                                            {(
-                                                pricingPreview?.eligible_vouchers ||
-                                                []
-                                            ).map((voucher) => (
-                                                <option
-                                                    key={voucher.id}
-                                                    value={voucher.id}
-                                                >
-                                                    {voucher.code} -{" "}
-                                                    {voucher.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                )}
 
                             <div>
                                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
@@ -1423,7 +1094,6 @@ export default function Index({
                         </div>
 
                         {paymentMethod === "cash" &&
-                            !payLater &&
                             cash >= payable &&
                             payable > 0 && (
                                 <div className="flex justify-between items-center mb-3 p-2 rounded-lg bg-success-50 dark:bg-success-950/30">
@@ -1441,16 +1111,12 @@ export default function Index({
                             onClick={handleSubmitTransaction}
                             disabled={
                                 !carts.length ||
-                                !selectedCustomer ||
-                                (!payLater &&
-                                    paymentMethod === "cash" &&
-                                    cash < payable) ||
+                                (paymentMethod === "cash" && cash < payable) ||
                                 isLoadingPricing ||
                                 isSubmitting
                             }
                             className={`w-full h-12 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
                                 carts.length &&
-                                selectedCustomer &&
                                 (paymentMethod !== "cash" || cash >= payable)
                                     && !isLoadingPricing
                                     ? "bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white shadow-lg shadow-primary-500/30"
@@ -1465,8 +1131,6 @@ export default function Index({
                                     <span>
                                         {!carts.length
                                             ? "Keranjang Kosong"
-                                            : !selectedCustomer
-                                            ? "Pilih Pelanggan"
                                             : paymentMethod === "cash" &&
                                               cash < payable
                                             ? `Kurang ${formatPrice(

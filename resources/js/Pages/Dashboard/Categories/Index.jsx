@@ -9,36 +9,23 @@ import {
     IconTrash,
     IconLayoutGrid,
     IconList,
-    IconCategory,
-    IconPhoto,
 } from "@tabler/icons-react";
 import Search from "@/Components/Dashboard/Search";
 import Table from "@/Components/Dashboard/Table";
 import Pagination from "@/Components/Dashboard/Pagination";
 import { useAuthorization } from "@/Utils/authorization";
+import InitialVisual from "@/Components/InitialVisual";
 
 // Category Card for Grid View
 function CategoryCard({ category, canUpdate, canDelete }) {
     return (
         <div className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200">
-            {/* Category Image */}
+            {/* Category visual */}
             <div className="relative aspect-[3/2] bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                {category.image ? (
-                    <img
-                        src={category.image}
-                        alt={category.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconCategory
-                            size={48}
-                            className="text-slate-300 dark:text-slate-600"
-                            strokeWidth={1}
-                        />
-                    </div>
-                )}
+                <InitialVisual
+                    name={category.name}
+                    className="h-full w-full text-5xl transition-transform duration-300 group-hover:scale-105"
+                />
 
                 {/* Action Buttons Overlay */}
                 {(canUpdate || canDelete) && (
@@ -196,20 +183,10 @@ export default function Index({ categories }) {
                                         <Table.Td>
                                             <div className="flex items-center gap-3">
                                                 <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
-                                                    {category.image ? (
-                                                        <img
-                                                            src={category.image}
-                                                            alt={category.name}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center">
-                                                            <IconCategory
-                                                                size={20}
-                                                                className="text-slate-400"
-                                                            />
-                                                        </div>
-                                                    )}
+                                                    <InitialVisual
+                                                        name={category.name}
+                                                        className="h-full w-full text-lg"
+                                                    />
                                                 </div>
                                                 <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                                                     {category.name}

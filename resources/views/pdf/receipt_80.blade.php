@@ -98,6 +98,7 @@
         $cash = $transaction->cash ?? 0;
         $change = $transaction->change ?? 0;
         $paymentMethod = strtoupper($transaction->payment_method ?? 'TUNAI');
+        $paidAmount = ($transaction->payment_method ?? 'cash') === 'cash' ? $cash : $total;
     @endphp
 
     <div class="section">
@@ -152,7 +153,7 @@
     <div class="section">
         <div style="display:flex; justify-content:space-between;">
             <span>{{ $l('receipt.amount_tendered') }} ({{ $paymentMethod }})</span>
-            <span>{{ $formatPrice($cash) }}</span>
+            <span>{{ $formatPrice($paidAmount) }}</span>
         </div>
         @if($change > 0)
             <div style="display:flex; justify-content:space-between; font-weight:700;">

@@ -59,11 +59,13 @@ export default function ThermalReceipt({
 
     const paymentLabels = {
         cash: "TUNAI",
+        edc: "EDC",
         midtrans: "MIDTRANS",
         xendit: "XENDIT",
     };
     const paymentMethod =
         paymentLabels[transaction?.payment_method?.toLowerCase()] || "TUNAI";
+    const paidAmount = paymentMethod === "TUNAI" ? cash : total;
 
     // Line separator
     const line = "=".repeat(32);
@@ -228,7 +230,7 @@ export default function ThermalReceipt({
             <div className="my-1">
                 <div className="flex justify-between">
                     <span>Bayar ({paymentMethod})</span>
-                    <span>{formatPrice(cash)}</span>
+                    <span>{formatPrice(paidAmount)}</span>
                 </div>
                 {change > 0 && (
                     <div className="flex justify-between font-bold">
@@ -300,6 +302,12 @@ export function ThermalReceipt58mm({
     const voucherDiscount = Number(
         transaction?.customer_voucher_discount || 0
     );
+    const paymentMethod =
+        transaction?.payment_method?.toLowerCase() === "edc" ? "EDC" : "TUNAI";
+    const paidAmount =
+        paymentMethod === "TUNAI"
+            ? Number(transaction?.cash || 0)
+            : Number(transaction?.grand_total || 0);
     const line = "-".repeat(24);
 
     const SimpleBarcode = ({ value }) => {
@@ -422,13 +430,15 @@ export function ThermalReceipt58mm({
                 <span>{formatPrice(transaction?.grand_total)}</span>
             </div>
             <div className="flex justify-between">
-                <span>Bayar</span>
-                <span>{formatPrice(transaction?.cash)}</span>
+                <span>Bayar ({paymentMethod})</span>
+                <span>{formatPrice(paidAmount)}</span>
             </div>
-            <div className="flex justify-between">
-                <span>Kembali</span>
-                <span>{formatPrice(transaction?.change)}</span>
-            </div>
+            {Number(transaction?.change || 0) > 0 && (
+                <div className="flex justify-between">
+                    <span>Kembali</span>
+                    <span>{formatPrice(transaction?.change)}</span>
+                </div>
+            )}
             <pre>{line}</pre>
             <p className="text-center">Terima kasih!</p>
             <SimpleBarcode value={transaction?.invoice} />

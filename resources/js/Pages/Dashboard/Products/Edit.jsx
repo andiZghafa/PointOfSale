@@ -9,17 +9,14 @@ import {
     IconPackage,
     IconDeviceFloppy,
     IconArrowLeft,
-    IconPhoto,
     IconBarcode,
     IconCurrencyDollar,
 } from "@tabler/icons-react";
-import { getProductImageUrl } from "@/Utils/imageUrl";
 
 export default function Edit({ categories, product }) {
     const { errors } = usePage().props;
 
     const { data, setData, post, processing } = useForm({
-        image: "",
         barcode: product.barcode,
         sku: product.sku,
         title: product.title,
@@ -32,9 +29,6 @@ export default function Edit({ categories, product }) {
     });
 
     const [selectedCategory, setSelectedCategory] = useState(null);
-    const [imagePreview, setImagePreview] = useState(
-        product.image ? getProductImageUrl(product.image) : null
-    );
 
     useEffect(() => {
         if (product.category_id) {
@@ -47,14 +41,6 @@ export default function Edit({ categories, product }) {
     const setSelectedCategoryHandler = (value) => {
         setSelectedCategory(value);
         setData("category_id", value?.id || "");
-    };
-
-    const handleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setData("image", file);
-            setImagePreview(URL.createObjectURL(file));
-        }
     };
 
     const submit = (e) => {
@@ -85,45 +71,8 @@ export default function Edit({ categories, product }) {
             </div>
 
             <form onSubmit={submit}>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Left - Image */}
-                    <div className="lg:col-span-1">
-                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
-                            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
-                                <IconPhoto size={18} />
-                                Gambar Produk
-                            </h3>
-                            <div className="aspect-square rounded-xl bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden mb-4">
-                                {imagePreview ? (
-                                    <img
-                                        src={imagePreview}
-                                        alt="Preview"
-                                        className="w-full h-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="text-center p-6">
-                                        <IconPhoto
-                                            size={48}
-                                            className="mx-auto text-slate-400 mb-2"
-                                        />
-                                        <p className="text-sm text-slate-500">
-                                            Belum ada gambar
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                            <Input
-                                type="file"
-                                label="Ganti Gambar"
-                                onChange={handleImageChange}
-                                errors={errors.image}
-                                accept="image/*"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Right - Form */}
-                    <div className="lg:col-span-2 space-y-6">
+                <div className="max-w-4xl space-y-6">
+                    <div className="space-y-6">
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
                             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
                                 <IconBarcode size={18} />
