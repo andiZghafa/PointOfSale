@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
 import { Menu, Transition } from "@headlessui/react";
 import {
     IconBell,
@@ -17,6 +19,12 @@ export default function Notification() {
         payableNotifications = [],
         systemNotifications = [],
     } = usePage().props;
+    const [liveSystemNotifications, setLiveSystemNotifications] = useState(
+        systemNotifications
+    );
+    const knownSystemNotificationIds = useRef(
+        new Set(systemNotifications.map((notification) => notification.id))
+    );
 
     const mapItems = (items) =>
         items.map((item) => ({
@@ -44,7 +52,7 @@ export default function Notification() {
 
     const mergeData = () => [
         ...mapItems(
-            systemNotifications.map((n) => ({
+            liveSystemNotifications.map((n) => ({
                 ...n,
                 id: `system-${n.id}`,
                 originalId: n.id,
@@ -106,8 +114,70 @@ export default function Notification() {
 
     // Sync when low stock changes (e.g., restocked items disappear)
     useEffect(() => {
+        setLiveSystemNotifications(systemNotifications);
+    }, [systemNotifications]);
+
+    useEffect(() => {
+        let active = true;
+
+        const refreshSystemNotifications = async () => {
+            if (document.hidden) return;
+
+            try {
+                const response = await axios.get(
+                    route("notifications.system.index")
+                );
+
+                if (active) {
+                    const notifications = response.data?.notifications ?? [];
+                    const newNotifications = notifications.filter(
+                        (notification) =>
+                            !knownSystemNotificationIds.current.has(
+                                notification.id
+                            )
+                    );
+
+                    newNotifications.forEach((notification) => {
+                        toast(notification.title, {
+                            icon: "🔔",
+                            duration: 6000,
+                        });
+                    });
+
+                    knownSystemNotificationIds.current = new Set(
+                        notifications.map((notification) => notification.id)
+                    );
+                    setLiveSystemNotifications(notifications);
+                }
+            } catch {
+                // Jangan mengganggu aktivitas kasir ketika polling terputus.
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (!document.hidden) refreshSystemNotifications();
+        };
+
+        refreshSystemNotifications();
+        const intervalId = window.setInterval(
+            refreshSystemNotifications,
+            10000
+        );
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
+        return () => {
+            active = false;
+            window.clearInterval(intervalId);
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange
+            );
+        };
+    }, []);
+
+    useEffect(() => {
         setData(mergeData());
-    }, [lowStockNotifications, receivableNotifications, payableNotifications, systemNotifications]);
+    }, [lowStockNotifications, receivableNotifications, payableNotifications, liveSystemNotifications]);
 
     const handleMarkRead = (id) => {
         setData((prev) => prev.filter((item) => item.id !== id));

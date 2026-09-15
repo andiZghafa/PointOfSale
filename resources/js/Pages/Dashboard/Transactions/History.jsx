@@ -34,6 +34,25 @@ const formatCurrency = (value = 0) =>
         minimumFractionDigits: 0,
     }).format(value);
 
+const ReturnApprovalBadge = ({ approval }) => {
+    if (!approval) return null;
+
+    const isCompleted = approval.status === "completed";
+
+    return (
+        <span
+            className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold ${
+                isCompleted
+                    ? "bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+                    : "bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300"
+            }`}
+            title={approval.code}
+        >
+            Retur: {isCompleted ? "Disetujui" : "Menunggu Approval"}
+        </span>
+    );
+};
+
 const History = ({ transactions, filters, warehouses = [] }) => {
     const { can, isSuperAdmin } = useAuthorization();
     const canReprint = isSuperAdmin();
@@ -307,6 +326,7 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                 )}
                                             </td>
                                             <td className="px-4 py-4 text-center">
+                                                <div className="flex flex-col items-center gap-2">
                                                 {transaction.payment_method ===
                                                     "pay_later" &&
                                                 transaction.payment_status !==
@@ -340,6 +360,10 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                             "-"}
                                                     </span>
                                                 )}
+                                                <ReturnApprovalBadge
+                                                    approval={transaction.return_approval}
+                                                />
+                                                </div>
                                             </td>
                                             <td className="px-4 py-4">
                                                 <div className="flex items-center justify-center gap-2">
@@ -355,6 +379,10 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                         >
                                                             Retur
                                                         </Link>
+                                                        ) : transaction.return_approval?.status === "waiting_approval" ? (
+                                                        <span className="inline-flex items-center justify-center rounded-lg bg-warning-100 px-3 py-2 text-xs font-semibold text-warning-700 dark:bg-warning-900/30 dark:text-warning-300">
+                                                            Menunggu approval
+                                                        </span>
                                                         ) : (
                                                         <span className="inline-flex items-center justify-center rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                                             Retur selesai
@@ -468,6 +496,9 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                             "-"}
                                                     </span>
                                                 )}
+                                                <ReturnApprovalBadge
+                                                    approval={transaction.return_approval}
+                                                />
                                             </div>
                                             <p className="text-sm font-semibold text-slate-900 dark:text-white">
                                                 {formatCurrency(
@@ -527,6 +558,10 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                             >
                                                 Retur
                                             </Link>
+                                            ) : transaction.return_approval?.status === "waiting_approval" ? (
+                                            <div className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300">
+                                                Menunggu approval
+                                            </div>
                                             ) : (
                                             <div className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                                 Retur selesai

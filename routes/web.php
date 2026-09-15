@@ -95,6 +95,7 @@ Route::group(['prefix' => 'dashboard', 'middleware' => ['auth', 'verified']], fu
         ->middlewareFor('destroy', ['permission:users-delete', 'step_up']);
     Route::post('/notifications/low-stock/read', [NotificationController::class, 'markLowStockRead'])->name('notifications.stock.read');
     Route::post('/notifications/low-stock/read-all', [NotificationController::class, 'markAllLowStockRead'])->name('notifications.stock.readAll');
+    Route::get('/notifications/system', [NotificationController::class, 'system'])->name('notifications.system.index');
     Route::post('/notifications/system/read', [NotificationController::class, 'markSystemRead'])->name('notifications.system.read');
     Route::get('/regions/regencies', [RegionController::class, 'regencies'])->name('regions.regencies');
     Route::get('/regions/districts', [RegionController::class, 'districts'])->name('regions.districts');

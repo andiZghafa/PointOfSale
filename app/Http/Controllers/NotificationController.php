@@ -4,10 +4,35 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductNotificationRead;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class NotificationController extends Controller
 {
+    public function system(Request $request): JsonResponse
+    {
+        if (! Schema::hasTable('notifications')) {
+            return response()->json(['notifications' => []]);
+        }
+
+        $notifications = $request->user()
+            ->unreadNotifications()
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(fn ($notification) => [
+                'id' => $notification->id,
+                'title' => data_get($notification->data, 'title', 'Notifikasi sistem'),
+                'subtitle' => data_get($notification->data, 'subtitle', ''),
+                'url' => data_get($notification->data, 'url'),
+                'time' => optional($notification->created_at)->diffForHumans(),
+            ])
+            ->values();
+
+        return response()->json(['notifications' => $notifications]);
+    }
+
     /**
      * Mark a single low-stock notification as read for the current user.
      */

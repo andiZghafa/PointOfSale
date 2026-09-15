@@ -15,6 +15,7 @@ use App\Notifications\SalesReturnSubmittedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -107,12 +108,23 @@ class SalesReturnTest extends TestCase
         $this->assertSame('waiting_approval', $salesReturn->status);
         Notification::assertSentTo($admin, SalesReturnSubmittedNotification::class);
 
+        $this->actingAs($cashier)
+            ->get(route('transactions.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('transactions.data.0.return_approval.status', 'waiting_approval')
+                ->where('transactions.data.0.can_create_sales_return', false));
+
         $this->actingAs($admin)
             ->post(route('sales-returns.complete', $salesReturn))
             ->assertSessionDoesntHaveErrors();
 
         $this->assertSame('completed', $salesReturn->fresh()->status);
         Notification::assertSentTo($cashier, SalesReturnApprovedNotification::class);
+
+        $this->actingAs($cashier)
+            ->get(route('transactions.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('transactions.data.0.return_approval.status', 'completed'));
     }
 
     public function test_qty_return_cannot_exceed_remaining_quantity(): void

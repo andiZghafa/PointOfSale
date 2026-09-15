@@ -800,7 +800,10 @@ class TransactionController extends Controller
             ->orderByDesc('created_at');
 
         if ($salesReturnTablesReady) {
-            $query->with('details.salesReturnItems.salesReturn:id,status');
+            $query->with([
+                'details.salesReturnItems.salesReturn:id,status',
+                'salesReturns:id,transaction_id,code,status,created_at',
+            ]);
         }
 
         if (! $request->user()->isSuperAdmin()) {
@@ -825,8 +828,24 @@ class TransactionController extends Controller
         $warehouses = Warehouse::active()->orderBy('code')->get(['id', 'code', 'name']);
         $transactions->through(function (Transaction $transaction) use ($salesReturnTablesReady) {
             $canCreateSalesReturn = false;
+            $returnApproval = null;
 
             if ($salesReturnTablesReady) {
+                $pendingReturn = $transaction->salesReturns
+                    ->first(fn ($salesReturn) => in_array($salesReturn->status, ['draft', 'waiting_approval'], true));
+                $latestReturn = $pendingReturn
+                    ?: $transaction->salesReturns->sortByDesc('created_at')->first();
+
+                if ($latestReturn) {
+                    $returnApproval = [
+                        'id' => $latestReturn->id,
+                        'code' => $latestReturn->code,
+                        'status' => in_array($latestReturn->status, ['draft', 'waiting_approval'], true)
+                            ? 'waiting_approval'
+                            : $latestReturn->status,
+                    ];
+                }
+
                 $allReturned = true;
 
                 foreach ($transaction->details as $detail) {
@@ -840,12 +859,15 @@ class TransactionController extends Controller
                     }
                 }
 
-                $canCreateSalesReturn = $transaction->details->isNotEmpty() && ! $allReturned;
+                $canCreateSalesReturn = ! $pendingReturn
+                    && $transaction->details->isNotEmpty()
+                    && ! $allReturned;
             }
 
             return [
                 ...$transaction->toArray(),
                 'can_create_sales_return' => $canCreateSalesReturn,
+                'return_approval' => $returnApproval,
             ];
         });
 
