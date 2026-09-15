@@ -31,6 +31,7 @@ class HandleInertiaRequests extends Middleware
         $lowStockNotifications = [];
         $receivableNotifications = [];
         $payableNotifications = [];
+        $systemNotifications = [];
         $activeCashierShift = null;
         $securityWarnings = [];
         $stepUpFreshUntil = null;
@@ -41,6 +42,21 @@ class HandleInertiaRequests extends Middleware
 
         if ($request->user()) {
             $userId = $request->user()->id;
+
+            if (Schema::hasTable('notifications')) {
+                $systemNotifications = $request->user()
+                    ->unreadNotifications()
+                    ->latest()
+                    ->limit(10)
+                    ->get()
+                    ->map(fn ($notification) => [
+                        'id' => $notification->id,
+                        'title' => data_get($notification->data, 'title', 'Notifikasi sistem'),
+                        'subtitle' => data_get($notification->data, 'subtitle', ''),
+                        'url' => data_get($notification->data, 'url'),
+                        'time' => optional($notification->created_at)->diffForHumans(),
+                    ]);
+            }
 
             if ($request->user()->can('discounts-approve')) {
                 $pendingApprovalCount = Transaction::where('discount_approval_status', 'pending')->count();
@@ -188,6 +204,7 @@ class HandleInertiaRequests extends Middleware
             'lowStockNotifications' => $lowStockNotifications,
             'receivableNotifications' => $receivableNotifications,
             'payableNotifications' => $payableNotifications,
+            'systemNotifications' => $systemNotifications,
             'payableAgingSummary' => $payableAgingSummary,
             'receivableAgingSummary' => $receivableAgingSummary,
             'activeCashierShift' => $activeCashierShift,

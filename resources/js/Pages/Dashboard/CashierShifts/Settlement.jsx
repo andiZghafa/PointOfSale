@@ -1,10 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
 import { Head, Link, usePage } from "@inertiajs/react";
 import {
     IconArrowLeft,
-    IconFileInvoice,
     IconPrinter,
-    IconReceipt,
 } from "@tabler/icons-react";
 
 const currency = (value = 0) =>
@@ -295,7 +293,7 @@ function A4Settlement({ settlement, storeProfile }) {
                 </section>
             )}
 
-            <footer className="print-break-avoid mt-12 grid grid-cols-2 gap-16 text-center text-xs">
+            <footer className="print-break-avoid mt-12 grid grid-cols-4 gap-6 text-center text-xs">
                 <div>
                     <p>Kasir</p>
                     <div className="h-16" />
@@ -304,10 +302,24 @@ function A4Settlement({ settlement, storeProfile }) {
                     </p>
                 </div>
                 <div>
-                    <p>Supervisor / Penanggung Jawab</p>
+                    <p>Approval 1</p>
                     <div className="h-16" />
                     <p className="border-t border-slate-500 pt-2 font-semibold">
-                        {shift.closed_by?.name || "(........................)"}
+                        (........................)
+                    </p>
+                </div>
+                <div>
+                    <p>Approval 2</p>
+                    <div className="h-16" />
+                    <p className="border-t border-slate-500 pt-2 font-semibold">
+                        (........................)
+                    </p>
+                </div>
+                <div>
+                    <p>Approval 3</p>
+                    <div className="h-16" />
+                    <p className="border-t border-slate-500 pt-2 font-semibold">
+                        (........................)
                     </p>
                 </div>
             </footer>
@@ -409,9 +421,9 @@ function Thermal80Settlement({ settlement, storeProfile }) {
     );
 }
 
-export default function Settlement({ settlement }) {
+export default function Settlement({ settlement, format = "thermal80" }) {
     const { storeProfile } = usePage().props;
-    const [printMode, setPrintMode] = useState("thermal80");
+    const isA4 = format === "a4";
     const shift = settlement.shift;
 
     return (
@@ -420,8 +432,8 @@ export default function Settlement({ settlement }) {
             <style>{`
                 @media print {
                     @page {
-                        size: ${printMode === "thermal80" ? "80mm auto" : "A4 portrait"};
-                        margin: ${printMode === "thermal80" ? "0" : "10mm"};
+                        size: ${isA4 ? "A4 portrait" : "80mm auto"};
+                        margin: ${isA4 ? "10mm" : "0"};
                     }
                     html, body { background: white !important; }
                     .settlement-a4,
@@ -451,44 +463,18 @@ export default function Settlement({ settlement }) {
                         Kembali ke detail shift
                     </Link>
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex rounded-xl bg-slate-200 p-1">
-                            <button
-                                type="button"
-                                onClick={() => setPrintMode("thermal80")}
-                                className={`rounded-lg px-3 py-2 text-xs font-medium transition-all ${
-                                    printMode === "thermal80"
-                                        ? "bg-white text-slate-900 shadow"
-                                        : "text-slate-500 hover:text-slate-700"
-                                }`}
-                            >
-                                <IconReceipt size={16} className="mr-1 inline" />
-                                Settlement 80mm
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setPrintMode("a4")}
-                                className={`rounded-lg px-3 py-2 text-xs font-medium transition-all ${
-                                    printMode === "a4"
-                                        ? "bg-white text-slate-900 shadow"
-                                        : "text-slate-500 hover:text-slate-700"
-                                }`}
-                            >
-                                <IconFileInvoice size={16} className="mr-1 inline" />
-                                Settlement A4
-                            </button>
-                        </div>
                         <button
                             type="button"
                             onClick={() => window.print()}
                             className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/25 transition hover:bg-primary-600"
                         >
                             <IconPrinter size={19} />
-                            Cetak
+                            Cetak Settlement {isA4 ? "A4" : "80mm"}
                         </button>
                     </div>
                 </div>
 
-                {printMode === "thermal80" ? (
+                {!isA4 ? (
                     <div className="flex justify-center print:block">
                         <div className="bg-white p-4 shadow-xl print:p-0 print:shadow-none">
                             <Thermal80Settlement

@@ -15,6 +15,7 @@ export default function Notification() {
         lowStockNotifications = [],
         receivableNotifications = [],
         payableNotifications = [],
+        systemNotifications = [],
     } = usePage().props;
 
     const mapItems = (items) =>
@@ -22,7 +23,11 @@ export default function Notification() {
             ...item,
             type: item.type || "stock",
             icon:
-                item.type === "receivable" ? (
+                item.type === "system" ? (
+                    <span className="w-10 h-10 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center">
+                        <IconBell size={18} />
+                    </span>
+                ) : item.type === "receivable" ? (
                     <span className="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
                         <IconReceipt size={18} />
                     </span>
@@ -38,6 +43,14 @@ export default function Notification() {
         }));
 
     const mergeData = () => [
+        ...mapItems(
+            systemNotifications.map((n) => ({
+                ...n,
+                id: `system-${n.id}`,
+                originalId: n.id,
+                type: "system",
+            }))
+        ),
         ...mapItems(
             lowStockNotifications.map((n) => ({
                 ...n,
@@ -94,7 +107,7 @@ export default function Notification() {
     // Sync when low stock changes (e.g., restocked items disappear)
     useEffect(() => {
         setData(mergeData());
-    }, [lowStockNotifications, receivableNotifications, payableNotifications]);
+    }, [lowStockNotifications, receivableNotifications, payableNotifications, systemNotifications]);
 
     const handleMarkRead = (id) => {
         setData((prev) => prev.filter((item) => item.id !== id));
@@ -103,6 +116,12 @@ export default function Notification() {
             router.post(
                 route("notifications.stock.read"),
                 { product_id: item.originalId || id },
+                { preserveScroll: true, preserveState: true }
+            );
+        } else if (item?.type === "system") {
+            router.post(
+                route("notifications.system.read"),
+                { notification_id: item.originalId },
                 { preserveScroll: true, preserveState: true }
             );
         }
@@ -115,6 +134,26 @@ export default function Notification() {
             {},
             { preserveScroll: true, preserveState: true }
         );
+    };
+
+    const handleOpen = (item) => {
+        if (!item.url) return;
+
+        if (item.type === "system") {
+            setData((prev) => prev.filter((entry) => entry.id !== item.id));
+            router.post(
+                route("notifications.system.read"),
+                { notification_id: item.originalId },
+                {
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: () => router.visit(item.url),
+                }
+            );
+            return;
+        }
+
+        router.visit(item.url);
     };
 
     const badgeCount = data.length;
@@ -131,7 +170,10 @@ export default function Notification() {
                     className="flex items-center justify-between w-full p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-primary-200 dark:hover:border-primary-800 hover:shadow transition-all"
                     key={item.id}
                 >
-                    <div className="flex items-center gap-4">
+                    <div
+                        className={`flex items-center gap-4 ${item.url ? "cursor-pointer" : ""}`}
+                        onClick={() => handleOpen(item)}
+                    >
                         {item.icon}
                         <div>
                             <div className="font-semibold text-sm md:text-base text-gray-700 dark:text-gray-200">

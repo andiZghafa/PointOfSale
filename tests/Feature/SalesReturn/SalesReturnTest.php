@@ -10,7 +10,10 @@ use App\Models\Receivable;
 use App\Models\SalesReturn;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Notifications\SalesReturnApprovedNotification;
+use App\Notifications\SalesReturnSubmittedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -39,7 +42,7 @@ class SalesReturnTest extends TestCase
         }
     }
 
-    public function test_authorized_user_can_create_sales_return_draft_for_cash_transaction(): void
+    public function test_authorized_user_can_submit_sales_return_for_approval(): void
     {
         $user = $this->createUserWithPermissions([
             'transactions-access',
@@ -68,10 +71,48 @@ class SalesReturnTest extends TestCase
 
         $response->assertRedirect(route('sales-returns.show', $salesReturn));
         $this->assertNotNull($salesReturn);
-        $this->assertSame('draft', $salesReturn->status);
+        $this->assertSame('waiting_approval', $salesReturn->status);
         $this->assertSame(1, $salesReturn->items()->count());
         $this->assertSame(60000, $salesReturn->total_return_amount);
         $this->assertSame(60000, $salesReturn->refund_amount);
+    }
+
+    public function test_admin_can_approve_cashier_return_and_both_sides_are_notified(): void
+    {
+        Notification::fake();
+
+        $cashier = $this->createUserWithPermissions([
+            'transactions-access',
+            'sales-returns-access',
+            'sales-returns-create',
+        ]);
+        $admin = $this->createUserWithPermissions([
+            'sales-returns-access',
+            'sales-returns-complete',
+        ]);
+
+        [$transaction, $detail] = $this->createTransaction($cashier);
+
+        $this->actingAs($cashier)->post(route('sales-returns.store', $transaction), [
+            'return_type' => 'refund_cash',
+            'items' => [[
+                'transaction_detail_id' => $detail->id,
+                'qty_return' => 1,
+                'return_reason' => 'Salah pesanan',
+                'restock_to_inventory' => false,
+            ]],
+        ])->assertSessionDoesntHaveErrors();
+
+        $salesReturn = SalesReturn::firstOrFail();
+        $this->assertSame('waiting_approval', $salesReturn->status);
+        Notification::assertSentTo($admin, SalesReturnSubmittedNotification::class);
+
+        $this->actingAs($admin)
+            ->post(route('sales-returns.complete', $salesReturn))
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('completed', $salesReturn->fresh()->status);
+        Notification::assertSentTo($cashier, SalesReturnApprovedNotification::class);
     }
 
     public function test_qty_return_cannot_exceed_remaining_quantity(): void

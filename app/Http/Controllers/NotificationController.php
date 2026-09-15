@@ -35,25 +35,40 @@ class NotificationController extends Controller
     {
         $productIds = Product::where('stock', '<=', 0)->pluck('id')->all();
 
-        if (count($productIds) === 0) {
-            return back();
+        if (count($productIds) > 0) {
+            $payload = collect($productIds)->map(function ($productId) use ($request) {
+                return [
+                    'user_id' => $request->user()->id,
+                    'product_id' => $productId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            });
+
+            ProductNotificationRead::upsert(
+                $payload->toArray(),
+                ['user_id', 'product_id'],
+                ['updated_at']
+            );
         }
 
-        $payload = collect($productIds)->map(function ($productId) use ($request) {
-            return [
-                'user_id' => $request->user()->id,
-                'product_id' => $productId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        });
-
-        ProductNotificationRead::upsert(
-            $payload->toArray(),
-            ['user_id', 'product_id'],
-            ['updated_at']
-        );
+        $request->user()->unreadNotifications->markAsRead();
 
         return back()->with('status', 'notification-read-all');
+    }
+
+    public function markSystemRead(Request $request)
+    {
+        $validated = $request->validate([
+            'notification_id' => ['required', 'uuid'],
+        ]);
+
+        $request->user()
+            ->unreadNotifications()
+            ->whereKey($validated['notification_id'])
+            ->firstOrFail()
+            ->markAsRead();
+
+        return back()->with('status', 'notification-read');
     }
 }

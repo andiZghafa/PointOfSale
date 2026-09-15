@@ -271,186 +271,66 @@ export default function ThermalReceipt({
 }
 
 /**
- * Compact Receipt for 58mm printers
+ * Kitchen receipt: intentionally excludes customer and payment information.
  */
-export function ThermalReceipt58mm({
-    transaction,
-    storeName = "TOKO",
-    storePhone = "",
-    storeEmail = "",
-    storeWebsite = "",
-}) {
-    const formatPrice = (price = 0) => {
-        return "Rp" + Number(price || 0).toLocaleString("id-ID");
-    };
-
-    const formatTime = (value) => {
+export function KitchenReceipt({ transaction }) {
+    const formatDateTime = (value) => {
         return new Date(value).toLocaleString("id-ID", {
             day: "2-digit",
             month: "2-digit",
+            year: "numeric",
             hour: "2-digit",
             minute: "2-digit",
         });
     };
 
     const items = transaction?.details ?? [];
-    const promoDiscount = items.reduce(
-        (sum, item) => sum + Number(item.discount_total || 0),
-        0
-    );
-    const loyaltyDiscount = Number(transaction?.loyalty_discount_total || 0);
-    const voucherDiscount = Number(
-        transaction?.customer_voucher_discount || 0
-    );
-    const paymentMethod =
-        transaction?.payment_method?.toLowerCase() === "edc" ? "EDC" : "TUNAI";
-    const paidAmount =
-        paymentMethod === "TUNAI"
-            ? Number(transaction?.cash || 0)
-            : Number(transaction?.grand_total || 0);
-    const line = "-".repeat(24);
-
-    const SimpleBarcode = ({ value }) => {
-        const bars = (value || "").split("").map((char, idx) => {
-            const weight = (char.charCodeAt(0) + idx * 17) % 4;
-            return 2 + weight;
-        });
-
-        return (
-            <div className="flex items-end gap-[2px] mt-2 justify-center">
-                {bars.map((w, i) => (
-                    <span
-                        key={i}
-                        style={{ width: `${w}px` }}
-                        className="h-8 bg-black block"
-                    />
-                ))}
-            </div>
-        );
-    };
+    const line = "-".repeat(28);
 
     return (
         <div
-            className="thermal-receipt-58 font-mono text-sm leading-tight"
-            style={{ width: "58mm", padding: "1mm" }}
+            className="kitchen-receipt font-mono text-sm font-bold leading-tight"
+            style={{ width: "58mm", padding: "2mm" }}
         >
-            <div className="text-center">
-                <p className="font-bold">{storeName}</p>
-                {storePhone && <p>{storePhone}</p>}
-                {storeEmail && <p className="text-[10px]">{storeEmail}</p>}
-                {storeWebsite && <p className="text-[10px]">{storeWebsite}</p>}
+            <p className="mb-1 text-center text-base font-black">STRUK DAPUR</p>
+            <pre className="whitespace-pre-wrap">{line}</pre>
+            <div className="my-1 space-y-1">
+                <div className="flex justify-between">
+                    <span>ID Transaksi:</span>
+                    <span className="text-right">{transaction?.invoice}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span>Tanggal:</span>
+                    <span>{formatDateTime(transaction?.created_at)}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span>Kasir:</span>
+                    <span className="text-right">
+                        {transaction?.cashier?.name || "-"}
+                    </span>
+                </div>
             </div>
 
-            <pre>{line}</pre>
-            <p>#{transaction?.invoice}</p>
-            <p>{formatTime(transaction?.created_at)}</p>
-            <pre>{line}</pre>
-
-            {items.map((item, i) => {
-                const qty = Number(item.qty) || 1;
-                const unitPrice =
-                    Number(item.unit_price || 0) ||
-                    Number(item.price || 0) / qty;
-                const baseUnitPrice =
-                    Number(item.base_unit_price || 0) || unitPrice;
-
-                return (
-                    <div key={i} className="mb-1">
-                        <p className="truncate">{item.product?.title}</p>
-                        {Number(item.discount_total || 0) > 0 &&
-                            baseUnitPrice > unitPrice && (
-                                <div className="flex justify-between text-[9px] text-slate-500">
-                                    <span>Promo</span>
-                                    <span>{formatPrice(baseUnitPrice)}</span>
-                                </div>
-                            )}
-                        <div className="flex justify-between">
-                            <span>
-                                {item.qty}x @ {formatPrice(unitPrice)}
-                            </span>
-                            <span>{formatPrice(item.price)}</span>
-                        </div>
+            <pre className="whitespace-pre-wrap">{line}</pre>
+            <div className="my-2 space-y-3">
+                {items.map((item, index) => (
+                    <div key={item.id || index}>
+                        <p className="break-words text-base font-black">
+                            {item.product?.title || "Produk"}
+                        </p>
+                        <p className="mt-1 text-sm">Jumlah: {Number(item.qty) || 1}</p>
                     </div>
-                );
-            })}
-
-            <pre>{line}</pre>
-            <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span>
-                    {formatPrice(
-                        (transaction?.grand_total || 0) +
-                            (transaction?.discount || 0) -
-                            (transaction?.shipping_cost || 0) -
-                            (transaction?.tax_total || 0) +
-                            promoDiscount +
-                            loyaltyDiscount +
-                            voucherDiscount
-                    )}
-                </span>
+                ))}
             </div>
-            {promoDiscount > 0 && (
-                <div className="flex justify-between">
-                    <span>Promo</span>
-                    <span>-{formatPrice(promoDiscount)}</span>
-                </div>
-            )}
-            {Number(transaction?.discount || 0) > 0 && (
-                <div className="flex justify-between">
-                    <span>Disc</span>
-                    <span>-{formatPrice(transaction?.discount)}</span>
-                </div>
-            )}
-            {voucherDiscount > 0 && (
-                <div className="flex justify-between">
-                    <span>Voucher</span>
-                    <span>-{formatPrice(voucherDiscount)}</span>
-                </div>
-            )}
-            {loyaltyDiscount > 0 && (
-                <div className="flex justify-between">
-                    <span>Poin</span>
-                    <span>-{formatPrice(loyaltyDiscount)}</span>
-                </div>
-            )}
-            {Number(transaction?.shipping_cost || 0) > 0 && (
-                <div className="flex justify-between">
-                    <span>Ongkir</span>
-                    <span>{formatPrice(transaction?.shipping_cost)}</span>
-                </div>
-            )}
-            {Number(transaction?.tax_total || 0) > 0 && (
-                <div className="flex justify-between">
-                    <span>PPN</span>
-                    <span>{formatPrice(transaction?.tax_total)}</span>
-                </div>
-            )}
-            <div className="flex justify-between font-bold">
-                <span>TOTAL</span>
-                <span>{formatPrice(transaction?.grand_total)}</span>
-            </div>
-            <div className="flex justify-between">
-                <span>Bayar ({paymentMethod})</span>
-                <span>{formatPrice(paidAmount)}</span>
-            </div>
-            {Number(transaction?.change || 0) > 0 && (
-                <div className="flex justify-between">
-                    <span>Kembali</span>
-                    <span>{formatPrice(transaction?.change)}</span>
-                </div>
-            )}
-            <pre>{line}</pre>
-            <p className="text-center">Terima kasih!</p>
-            <SimpleBarcode value={transaction?.invoice} />
+            <pre className="whitespace-pre-wrap">{line}</pre>
 
             <style>{`
                 @media print {
-                    .thermal-receipt-58 {
+                    .kitchen-receipt {
                         width: 58mm !important;
                         padding: 0 !important;
                         font-size: 11pt !important;
                     }
-                    @page { size: 58mm auto; margin: 0; }
                 }
             `}</style>
         </div>

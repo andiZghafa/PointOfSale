@@ -324,6 +324,44 @@ class CashierShiftTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_a4_settlement_is_only_available_to_admin(): void
+    {
+        $cashier = $this->createUserWithPermissions(['cashier-shifts-access']);
+        $admin = $this->createUserWithPermissions([
+            'cashier-shifts-access',
+            'cashier-shifts-force-close',
+        ]);
+        $shift = CashierShift::create([
+            'user_id' => $cashier->id,
+            'opened_by' => $cashier->id,
+            'closed_by' => $cashier->id,
+            'opened_at' => now()->subHour(),
+            'closed_at' => now(),
+            'opening_cash' => 50000,
+            'expected_cash' => 50000,
+            'actual_cash' => 50000,
+            'cash_difference' => 0,
+            'status' => CashierShift::STATUS_CLOSED,
+        ]);
+
+        $this->actingAs($cashier)
+            ->get(route('cashier-shifts.settlement', [
+                'cashierShift' => $shift,
+                'format' => 'a4',
+            ]))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('cashier-shifts.settlement', [
+                'cashierShift' => $shift,
+                'format' => 'a4',
+            ]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/CashierShifts/Settlement')
+                ->where('format', 'a4')
+                ->where('settlement.shift.id', $shift->id));
+    }
+
     private function createUserWithPermissions(array $permissions): User
     {
         $user = User::factory()->create();

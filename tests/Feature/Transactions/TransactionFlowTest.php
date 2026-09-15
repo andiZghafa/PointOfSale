@@ -106,7 +106,7 @@ class TransactionFlowTest extends TestCase
         $this->assertSame($product->stock - $quantity, $product->fresh()->stock);
     }
 
-    public function test_cashier_can_view_invoice_page_after_transaction(): void
+    public function test_cashier_can_open_one_time_auto_print_page_after_transaction(): void
     {
         $cashier = $this->createCashier();
         $shift = $this->openShiftFor($cashier);
@@ -137,6 +137,7 @@ class TransactionFlowTest extends TestCase
         ]);
 
         $response = $this
+            ->withSession(['transaction_auto_print_invoice' => $transaction->invoice])
             ->actingAs($cashier)
             ->get(route('transactions.print', $transaction->invoice));
 
@@ -145,6 +146,8 @@ class TransactionFlowTest extends TestCase
             ->assertInertia(
                 fn (Assert $page) => $page
                     ->component('Dashboard/Transactions/Print')
+                    ->where('autoPrint', true)
+                    ->where('canReprint', false)
                     ->where('transaction.invoice', $transaction->invoice)
                     ->where('transaction.grand_total', $transaction->grand_total)
                     ->where('transaction.customer.name', $customer->name)
@@ -152,6 +155,11 @@ class TransactionFlowTest extends TestCase
                     ->where('transaction.details.0.product.title', $product->title)
                     ->where('transaction.details.0.qty', 3)
             );
+
+        $this->actingAs($cashier)
+            ->get(route('transactions.print', $transaction->invoice))
+            ->assertRedirect(route('transactions.index'))
+            ->assertSessionHas('error', 'Cetak ulang struk hanya dapat dilakukan oleh admin.');
     }
 
     public function test_transaction_page_serializes_product_and_category_numeric_fields_as_integers(): void

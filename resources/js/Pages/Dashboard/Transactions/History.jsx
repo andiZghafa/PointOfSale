@@ -35,7 +35,8 @@ const formatCurrency = (value = 0) =>
     }).format(value);
 
 const History = ({ transactions, filters, warehouses = [] }) => {
-    const { can } = useAuthorization();
+    const { can, isSuperAdmin } = useAuthorization();
+    const canReprint = isSuperAdmin();
     const canCreateSalesReturn = can("sales-returns-create");
     const canConfirmPayment = can("transactions-confirm-payment");
     const canCreateCrmCampaign = can("crm-campaigns-create");
@@ -393,16 +394,18 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                             />
                                                         </Link>
                                                     )}
-                                                    <Link
-                                                        href={route(
-                                                            "transactions.print",
-                                                            transaction.invoice
-                                                        )}
-                                                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-950/50 transition-colors"
-                                                        title="Cetak Struk"
-                                                    >
-                                                        <IconPrinter size={18} />
-                                                    </Link>
+                                                    {canReprint && (
+                                                        <Link
+                                                            href={route(
+                                                                "transactions.print",
+                                                                transaction.invoice
+                                                            )}
+                                                            className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-950/50 transition-colors"
+                                                            title="Cetak ulang struk"
+                                                        >
+                                                            <IconPrinter size={18} />
+                                                        </Link>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -530,15 +533,17 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                             </div>
                                             )
                                         ) : null}
-                                        <Link
-                                            href={route(
-                                                "transactions.print",
-                                                transaction.invoice
-                                            )}
-                                            className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
-                                        >
-                                            Detail
-                                        </Link>
+                                        {canReprint && (
+                                            <Link
+                                                href={route(
+                                                    "transactions.print",
+                                                    transaction.invoice
+                                                )}
+                                                className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
+                                            >
+                                                Cetak Ulang
+                                            </Link>
+                                        )}
                                         <a
                                             href={route(
                                                 "transactions.public",

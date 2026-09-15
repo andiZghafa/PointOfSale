@@ -75,4 +75,9 @@ class SalesReturn extends Model
     {
         return $this->status === 'draft';
     }
+
+    public function isAwaitingApproval(): bool
+    {
+        return in_array($this->status, ['draft', 'waiting_approval'], true);
+    }
 }

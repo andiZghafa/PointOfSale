@@ -94,6 +94,8 @@ class DocumentController extends Controller
 
     public function receipt(string $invoice, string $size = '80')
     {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
         $this->ensureFontDirectory();
 
         $transaction = Transaction::with(['details.product', 'cashier', 'customer'])
@@ -134,6 +136,8 @@ class DocumentController extends Controller
 
     public function thermalPrint(string $invoice)
     {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
         $transaction = Transaction::with(['details.product', 'cashier', 'customer'])
             ->where('invoice', $invoice)
             ->firstOrFail();

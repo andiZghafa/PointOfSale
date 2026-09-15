@@ -166,9 +166,11 @@ export default function SalesReturnForm({
             preserveScroll: true,
             onSuccess: () =>
                 toast.success(
-                    salesReturn ? "Draft retur diperbarui" : "Draft retur dibuat"
+                    salesReturn
+                        ? "Draft retur diperbarui"
+                        : "Retur diajukan dan menunggu approval"
                 ),
-            onError: () => toast.error("Gagal menyimpan draft retur"),
+            onError: () => toast.error("Gagal mengajukan retur"),
         });
     };
 
@@ -224,7 +226,9 @@ export default function SalesReturnForm({
                             >
                                 {salesReturn.status === "completed"
                                     ? "Completed"
-                                    : "Draft"}
+                                    : salesReturn.status === "waiting_approval"
+                                      ? "Waiting Approval"
+                                      : "Draft"}
                             </span>
                             {salesReturn.completed_at && (
                                 <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -270,7 +274,7 @@ export default function SalesReturnForm({
                                     type="submit"
                                     icon={<IconDeviceFloppy size={18} />}
                                     className="bg-primary-500 text-white hover:bg-primary-600"
-                                    label={salesReturn ? "Simpan Draft" : "Buat Draft"}
+                                    label={salesReturn ? "Simpan Draft" : "Ajukan Retur"}
                                     disabled={form.processing}
                                 />
                             )}
@@ -499,8 +503,8 @@ export default function SalesReturnForm({
                                     />
                                     {form.isDirty && (
                                         <p className="mt-2 text-xs text-warning-600">
-                                            Simpan draft terlebih dulu sebelum
-                                            menyelesaikan retur.
+                                            Simpan perubahan terlebih dulu sebelum
+                                            menyetujui retur.
                                         </p>
                                     )}
                                 </div>

@@ -12,6 +12,9 @@ use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
+use App\Models\User;
+use App\Notifications\SalesReturnApprovedNotification;
+use App\Notifications\SalesReturnSubmittedNotification;
 use App\Services\AuditLogService;
 use App\Services\CashierShiftService;
 use App\Services\StockMutationService;
@@ -19,8 +22,10 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -49,7 +54,7 @@ class SalesReturnController extends Controller
 
         $salesReturns = SalesReturn::query()
             ->with(['transaction:id,invoice,payment_method,payment_status', 'customer:id,name', 'cashier:id,name'])
-            ->when(! $request->user()->isSuperAdmin(), function (Builder $query) use ($request) {
+            ->when(! $this->canApproveReturns($request), function (Builder $query) use ($request) {
                 $query->whereHas('transaction', function (Builder $builder) use ($request) {
                     $builder->where('cashier_id', $request->user()->id);
                 });
@@ -100,7 +105,8 @@ class SalesReturnController extends Controller
                 'transaction_id' => $transaction->id,
                 'customer_id' => $transaction->customer_id,
                 'cashier_id' => $request->user()?->id,
-                'status' => 'draft',
+                'cashier_shift_id' => $transaction->cashier_shift_id,
+                'status' => 'waiting_approval',
                 'return_type' => $payload['return_type'],
                 'refund_amount' => $payload['refund_amount'],
                 'credited_amount' => $payload['credited_amount'],
@@ -118,11 +124,13 @@ class SalesReturnController extends Controller
             event: 'sales_return.created',
             module: 'sales_returns',
             auditable: $salesReturn,
-            description: 'Draft retur penjualan dibuat.',
+            description: 'Pengajuan retur penjualan dikirim untuk approval.',
             after: $this->salesReturnAuditPayload($salesReturn),
         );
 
-        return to_route('sales-returns.show', $salesReturn)->with('success', 'Draft retur penjualan berhasil dibuat.');
+        $this->notifyApprovers($salesReturn);
+
+        return to_route('sales-returns.show', $salesReturn)->with('success', 'Pengajuan retur berhasil dikirim dan menunggu approval.');
     }
 
     public function show(Request $request, SalesReturn $salesReturn): Response
@@ -179,14 +187,20 @@ class SalesReturnController extends Controller
         $this->ensureSalesReturnTablesExist();
 
         $salesReturn = $this->resolveAccessibleSalesReturn($request, $salesReturn->id);
-        $this->ensureDraft($salesReturn);
+        $this->ensureAwaitingApproval($salesReturn);
         $before = $this->salesReturnAuditPayload($salesReturn);
 
         DB::transaction(function () use ($request, $salesReturn) {
-            $activeShift = $this->cashierShiftService->requireActiveShiftForUser(
-                $request->user()->id,
-                lockForUpdate: true
-            );
+            $cashierShiftId = $salesReturn->cashier_shift_id
+                ?: $salesReturn->transaction->cashier_shift_id;
+
+            // Dukungan data retur lama yang belum menyimpan shift asal.
+            if (! $cashierShiftId && $salesReturn->cashier_id === $request->user()->id) {
+                $cashierShiftId = $this->cashierShiftService->requireActiveShiftForUser(
+                    $request->user()->id,
+                    lockForUpdate: true
+                )->id;
+            }
 
             $salesReturn->load([
                 'transaction.receivable',
@@ -196,7 +210,7 @@ class SalesReturnController extends Controller
 
             if ($salesReturn->items->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'sales_return' => 'Draft retur belum memiliki item.',
+                    'sales_return' => 'Pengajuan retur belum memiliki item.',
                 ]);
             }
 
@@ -274,7 +288,7 @@ class SalesReturnController extends Controller
             );
 
             $salesReturn->update([
-                'cashier_shift_id' => $activeShift->id,
+                'cashier_shift_id' => $cashierShiftId,
                 'warehouse_id' => $salesReturn->transaction->warehouse_id,
                 'return_type' => $settlement['return_type'],
                 'refund_amount' => $settlement['refund_amount'],
@@ -323,6 +337,8 @@ class SalesReturnController extends Controller
             before: $before,
             after: $this->salesReturnAuditPayload($salesReturn),
         );
+
+        $this->notifyCashierOfApproval($salesReturn);
 
         return back()->with('success', 'Retur penjualan berhasil diselesaikan.');
     }
@@ -375,7 +391,7 @@ class SalesReturnController extends Controller
                 'items.product:id,title,barcode,sku,buy_price',
                 'items.transactionDetail:id,transaction_id,product_id,qty,price',
             ])
-            ->when(! $request->user()->isSuperAdmin(), function (Builder $query) use ($request) {
+            ->when(! $this->canApproveReturns($request), function (Builder $query) use ($request) {
                 $query->whereHas('transaction', fn (Builder $builder) => $builder->where('cashier_id', $request->user()->id));
             })
             ->findOrFail($salesReturnId);
@@ -652,6 +668,80 @@ class SalesReturnController extends Controller
             throw ValidationException::withMessages([
                 'sales_return' => 'Retur penjualan yang sudah selesai tidak dapat diubah lagi.',
             ]);
+        }
+    }
+
+    private function ensureAwaitingApproval(SalesReturn $salesReturn): void
+    {
+        if (! $salesReturn->isAwaitingApproval()) {
+            throw ValidationException::withMessages([
+                'sales_return' => 'Retur penjualan ini tidak sedang menunggu approval.',
+            ]);
+        }
+    }
+
+    private function canApproveReturns(Request $request): bool
+    {
+        return $request->user()->isSuperAdmin()
+            || $request->user()->can('sales-returns-complete');
+    }
+
+    private function notifyApprovers(SalesReturn $salesReturn): void
+    {
+        $salesReturn->loadMissing(['transaction:id,invoice', 'cashier:id,name,email']);
+
+        $permissionUsers = User::query()
+            ->whereHas('permissions', fn (Builder $query) => $query->where('name', 'sales-returns-complete'))
+            ->orWhereHas('roles.permissions', fn (Builder $query) => $query->where('name', 'sales-returns-complete'))
+            ->get();
+        $superAdmins = User::query()
+            ->whereHas('roles', fn (Builder $query) => $query->where('name', 'super-admin'))
+            ->get();
+
+        $permissionUsers
+            ->merge($superAdmins)
+            ->unique('id')
+            ->where('id', '!=', $salesReturn->cashier_id)
+            ->each(fn (User $user) => $this->sendReturnNotification(
+                $user,
+                new SalesReturnSubmittedNotification($salesReturn)
+            ));
+    }
+
+    private function notifyCashierOfApproval(SalesReturn $salesReturn): void
+    {
+        $salesReturn->loadMissing(['transaction:id,invoice', 'cashier:id,name,email']);
+
+        if ($salesReturn->cashier) {
+            $this->sendReturnNotification(
+                $salesReturn->cashier,
+                new SalesReturnApprovedNotification($salesReturn)
+            );
+        }
+    }
+
+    private function sendReturnNotification(User $user, Notification $notification): void
+    {
+        if (Schema::hasTable('notifications')) {
+            try {
+                $user->notifyNow($notification, ['database']);
+            } catch (\Throwable $exception) {
+                Log::warning('Gagal menyimpan notifikasi retur.', [
+                    'user_id' => $user->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        if ($user->email) {
+            try {
+                $user->notifyNow($notification, ['mail']);
+            } catch (\Throwable $exception) {
+                Log::warning('Gagal mengirim email notifikasi retur.', [
+                    'user_id' => $user->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
         }
     }
 

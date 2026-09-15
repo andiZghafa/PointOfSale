@@ -85,6 +85,14 @@ class CashierShiftController extends Controller
     public function settlement(Request $request, CashierShift $cashierShift): Response
     {
         $cashierShift = $this->resolveVisibleShift($request, $cashierShift);
+        $format = $request->string('format')->lower()->value() === 'a4' ? 'a4' : 'thermal80';
+
+        if ($format === 'a4') {
+            abort_unless(
+                $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close'),
+                403
+            );
+        }
 
         abort_if($cashierShift->isOpen(), 422, 'Settlement tersedia setelah shift kasir ditutup.');
 
@@ -133,6 +141,7 @@ class CashierShiftController extends Controller
         $salesTotal = (int) $transactions->sum('grand_total');
 
         return Inertia::render('Dashboard/CashierShifts/Settlement', [
+            'format' => $format,
             'settlement' => [
                 'shift' => $this->transformShift($cashierShift),
                 'totals' => [

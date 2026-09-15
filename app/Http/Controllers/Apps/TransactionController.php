@@ -570,7 +570,8 @@ class TransactionController extends Controller
         $invoice = 'TRX-'.Str::upper($random);
         $isCashPayment = $paymentMethod === 'cash';
         $manualDiscount = max(0, (int) $request->input('discount', 0));
-        $shippingCost = max(0, (int) $request->input('shipping_cost', 0));
+        // Ongkir tidak digunakan pada transaksi kasir.
+        $shippingCost = 0;
         $requestedRedeemPoints = max(0, (int) $request->input('redeem_points', 0));
         $cashAmount = $isCashPayment ? max(0, (int) $request->cash) : 0;
         $customer = $request->filled('customer_id')
@@ -745,11 +746,21 @@ class TransactionController extends Controller
                 ->with('info', 'Transaksi menunggu approval supervisor.');
         }
 
-        return to_route('transactions.print', $transaction->invoice);
+        return to_route('transactions.print', $transaction->invoice)
+            ->with('transaction_auto_print_invoice', $transaction->invoice);
     }
 
     public function print($invoice)
     {
+        $autoPrintInvoice = session()->pull('transaction_auto_print_invoice');
+        $autoPrint = is_string($autoPrintInvoice) && hash_equals($invoice, $autoPrintInvoice);
+        $canReprint = auth()->user()?->isSuperAdmin() === true;
+
+        if (! $autoPrint && ! $canReprint) {
+            return to_route('transactions.index')
+                ->with('error', 'Cetak ulang struk hanya dapat dilakukan oleh admin.');
+        }
+
         // get transaction
         $transaction = Transaction::with('details.product', 'details.pricingRule', 'cashier', 'customer', 'receivable', 'bankAccount')
             ->where('invoice', $invoice)
@@ -757,6 +768,8 @@ class TransactionController extends Controller
 
         return Inertia::render('Dashboard/Transactions/Print', [
             'transaction' => $transaction,
+            'autoPrint' => $autoPrint,
+            'canReprint' => $canReprint,
         ]);
     }
 

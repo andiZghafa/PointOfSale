@@ -152,14 +152,22 @@ export default function Menu() {
         },
         {
             title: t("sidebar.sections.approval"),
-            hidden: !showOptionalMenuItems,
             details: [
+                {
+                    title: "Approval Retur",
+                    href: route("sales-returns.index"),
+                    active: url.startsWith("/dashboard/sales-returns"),
+                    icon: <IconFileCertificate size={20} strokeWidth={1.5} />,
+                    permissions: hasAnyPermission(["sales-returns-complete"]),
+                },
                 {
                     title: t("sidebar.items.discountApproval"),
                     href: route("discount-approvals.pending"),
                     active: url.startsWith("/dashboard/discount-approvals"),
                     icon: <IconAlertCircle size={20} strokeWidth={1.5} />,
-                    permissions: hasAnyPermission(["discounts-approve"]),
+                    permissions:
+                        showOptionalMenuItems &&
+                        hasAnyPermission(["discounts-approve"]),
                 },
             ],
         },

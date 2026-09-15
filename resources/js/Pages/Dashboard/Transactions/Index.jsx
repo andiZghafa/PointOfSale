@@ -66,7 +66,6 @@ export default function Index({
     const [isLoadingPricing, setIsLoadingPricing] = useState(false);
     const [discountInput, setDiscountInput] = useState("");
     const [cashInput, setCashInput] = useState("");
-    const [shippingInput, setShippingInput] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [mobileView, setMobileView] = useState("products"); // 'products' | 'cart'
@@ -131,10 +130,6 @@ export default function Index({
     const discount = useMemo(
         () => Math.max(0, Number(discountInput) || 0),
         [discountInput]
-    );
-    const shipping = useMemo(
-        () => Math.max(0, Number(shippingInput) || 0),
-        [shippingInput]
     );
     const baseSubtotal = useMemo(
         () => Number(pricingPreview?.summary?.base_subtotal ?? carts_total ?? 0),
@@ -204,7 +199,6 @@ export default function Index({
         axios
             .post(route("transactions.pricing-preview"), {
                 discount,
-                shipping_cost: shipping,
             })
             .then((response) => {
                 if (!cancelled) {
@@ -228,7 +222,6 @@ export default function Index({
     }, [
         pricingDependency,
         discount,
-        shipping,
     ]);
 
     // Payment options
@@ -426,7 +419,6 @@ export default function Index({
         if (!navigator.onLine) {
             const payload = {
                 discount,
-                shipping_cost: shipping,
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
                 payment_method: paymentMethod,
@@ -444,7 +436,6 @@ export default function Index({
             route("transactions.store"),
             {
                 discount,
-                shipping_cost: shipping,
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
                 change: isCashPayment ? Math.max(cash - payable, 0) : 0,
@@ -454,7 +445,6 @@ export default function Index({
                 onSuccess: () => {
                     setDiscountInput("");
                     setCashInput("");
-                    setShippingInput("");
                     setPaymentMethod("cash");
                     setIsSubmitting(false);
                     toast.success("Transaksi berhasil!");
@@ -922,52 +912,6 @@ export default function Index({
                                 </div>
                             </div>
 
-                            {/* Shipping Cost Input */}
-                            <div>
-                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                                    Ongkos Kirim (Rp)
-                                </label>
-                                <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
-                                        Rp
-                                    </span>
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={shippingInput}
-                                        onChange={(e) =>
-                                            setShippingInput(
-                                                e.target.value.replace(
-                                                    /[^\d]/g,
-                                                    ""
-                                                )
-                                            )
-                                        }
-                                        placeholder="0"
-                                        className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                                    />
-                                </div>
-                                {/* Quick Shipping Amounts */}
-                                <div className="grid grid-cols-4 gap-2 mt-2">
-                                    {[10000, 15000, 20000, 25000].map((amt) => (
-                                        <button
-                                            key={amt}
-                                            type="button"
-                                            onClick={() =>
-                                                setShippingInput(String(amt))
-                                            }
-                                            className={`py-1.5 px-1 rounded-lg text-xs font-medium transition-all ${
-                                                Number(shippingInput) === amt
-                                                    ? "bg-primary-500 text-white"
-                                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-                                            }`}
-                                        >
-                                            {formatPrice(amt)}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
                             {/* Cash Input - Only for cash */}
                             {paymentMethod === "cash" && (
                                 <div>
@@ -1065,14 +1009,6 @@ export default function Index({
                                 <span className="text-slate-500">Diskon Manual</span>
                                 <span className="text-danger-500">
                                     -{formatPrice(discount)}
-                                </span>
-                            </div>
-                        )}
-                        {shipping > 0 && (
-                            <div className="flex justify-between items-center mb-2 text-sm">
-                                <span className="text-slate-500">Ongkir</span>
-                                <span className="font-medium">
-                                    +{formatPrice(shipping)}
                                 </span>
                             </div>
                         )}

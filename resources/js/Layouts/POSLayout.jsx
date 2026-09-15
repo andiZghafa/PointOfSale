@@ -20,6 +20,8 @@ import Notification from "@/Components/Dashboard/Notification";
 
 export default function POSLayout({ children }) {
     const { auth, storeProfile, activeCashierShift, appVersion } = usePage().props;
+    const canOpenDashboard =
+        auth?.super || Boolean(auth?.permissions?.["sales-returns-complete"]);
     const { darkMode, themeSwitcher } = useTheme();
     const [currentTime, setCurrentTime] = useState(new Date());
     const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -129,19 +131,21 @@ export default function POSLayout({ children }) {
                     {/* Quick Actions */}
                     <nav className="hidden lg:flex items-center gap-1">
                         <Link
-                            href={route("dashboard")}
-                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
-                        >
-                            <IconHome size={18} />
-                            <span>Dashboard</span>
-                        </Link>
-                        <Link
                             href={route("transactions.history")}
                             className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
                         >
                             <IconHistory size={18} />
                             <span>Riwayat</span>
                         </Link>
+                        {canOpenDashboard && (
+                            <Link
+                                href={route("dashboard")}
+                                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
+                            >
+                                <IconHome size={18} />
+                                <span>Dashboard</span>
+                            </Link>
+                        )}
                     </nav>
 
                     {/* Divider */}
@@ -240,13 +244,6 @@ export default function POSLayout({ children }) {
                     >
                         <nav className="p-4 space-y-2">
                             <Link
-                                href={route("dashboard")}
-                                className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
-                            >
-                                <IconHome size={20} />
-                                <span className="font-medium">Dashboard</span>
-                            </Link>
-                            <Link
                                 href={route("transactions.history")}
                                 className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                             >
@@ -255,6 +252,15 @@ export default function POSLayout({ children }) {
                                     Riwayat Transaksi
                                 </span>
                             </Link>
+                            {canOpenDashboard && (
+                                <Link
+                                    href={route("dashboard")}
+                                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                                >
+                                    <IconHome size={20} />
+                                    <span className="font-medium">Dashboard</span>
+                                </Link>
+                            )}
                             <Link
                                 href={route("profile.edit")}
                                 className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"

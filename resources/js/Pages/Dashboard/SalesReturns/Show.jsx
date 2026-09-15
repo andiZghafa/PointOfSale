@@ -17,7 +17,7 @@ export default function Show({ salesReturn, transaction }) {
                 can("sales-returns-create")
             }
             canComplete={
-                salesReturn.status === "draft" &&
+                ["draft", "waiting_approval"].includes(salesReturn.status) &&
                 can("sales-returns-complete")
             }
             completeRoute={route("sales-returns.complete", salesReturn.id)}

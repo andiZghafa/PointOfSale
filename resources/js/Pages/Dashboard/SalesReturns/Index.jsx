@@ -184,7 +184,9 @@ export default function Index({ salesReturns, filters }) {
                                             >
                                                 {item.status === "completed"
                                                     ? "Completed"
-                                                    : "Draft"}
+                                                    : item.status === "waiting_approval"
+                                                      ? "Waiting Approval"
+                                                      : "Draft"}
                                             </span>
                                         </td>
                                         <td className="px-4 py-4 text-center">

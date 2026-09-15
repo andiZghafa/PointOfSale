@@ -36,6 +36,7 @@ export default function Index({
     activeShift = null,
     warehouses = [],
     assignedWarehouseId = null,
+    canForceClose = false,
 }) {
     const { auth, errors } = usePage().props;
     const { can } = useAuthorization();
@@ -339,9 +340,21 @@ export default function Index({
                                                     <Link
                                                         href={route("cashier-shifts.settlement", shift.id)}
                                                         className="inline-flex rounded-xl border border-primary-200 bg-primary-50 p-2 text-primary-600 transition hover:border-primary-400 hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-950/30 dark:text-primary-400"
-                                                        title="Cetak settlement"
+                                                        title="Cetak settlement 80mm"
                                                     >
                                                         <IconPrinter size={18} />
+                                                    </Link>
+                                                )}
+                                                {shift.status !== "open" && canForceClose && (
+                                                    <Link
+                                                        href={route("cashier-shifts.settlement", {
+                                                            cashierShift: shift.id,
+                                                            format: "a4",
+                                                        })}
+                                                        className="inline-flex rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                                        title="Cetak settlement A4 (admin)"
+                                                    >
+                                                        A4
                                                     </Link>
                                                 )}
                                             </div>

@@ -109,7 +109,19 @@ export default function Show({ cashierShift, canForceClose = false }) {
                                 className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/25 transition hover:bg-primary-600"
                             >
                                 <IconPrinter size={18} />
-                                Cetak Settlement
+                                Settlement 80mm
+                            </Link>
+                        )}
+                        {cashierShift.status !== "open" && canForceClose && (
+                            <Link
+                                href={route("cashier-shifts.settlement", {
+                                    cashierShift: cashierShift.id,
+                                    format: "a4",
+                                })}
+                                className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 py-2.5 text-sm font-semibold text-primary-600 transition hover:bg-primary-50 dark:border-primary-800 dark:bg-slate-900 dark:text-primary-300"
+                            >
+                                <IconPrinter size={18} />
+                                Settlement A4
                             </Link>
                         )}
                         <span
