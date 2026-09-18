@@ -340,7 +340,7 @@ function Thermal80Settlement({ settlement, storeProfile }) {
             {storeProfile?.logo && (
                 <div className="mb-2 flex justify-center">
                     <img
-                        src={storeProfile.logo}
+                        src="/images/idm-putih.jpeg"
                         alt={storeProfile.name || "Logo toko"}
                         className="h-14 max-w-[58mm] object-contain grayscale"
                     />
@@ -445,8 +445,17 @@ export default function Settlement({ settlement, format = "thermal80" }) {
                     .settlement-thermal {
                         width: 80mm !important;
                         padding: 0 !important;
-                        font-size: 12pt !important;
+                        font-size: 9pt !important;
+                        line-height: 1.1 !important;
                     }
+                    .settlement-thermal pre { margin: 0 !important; line-height: 0.9 !important; }
+                    .settlement-thermal > div { margin-top: 2px !important; margin-bottom: 2px !important; }
+                    .settlement-thermal .mb-1 { margin-bottom: 2px !important; }
+                    .settlement-thermal img { height: 36px !important; }
+                    .settlement-thermal .text-sm { font-size: 9pt !important; }
+                    .settlement-thermal .text-xs { font-size: 8pt !important; }
+                    .settlement-thermal .mt-2 { margin-top: 2px !important; }
+                    .settlement-thermal .pt-1 { padding-top: 2px !important; }
                     .print-break-avoid { break-inside: avoid; }
                     thead { display: table-header-group; }
                     tr { break-inside: avoid; }

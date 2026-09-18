@@ -258,8 +258,15 @@ export default function ThermalReceipt({
                         width: 80mm !important;
                         margin: 0 !important;
                         padding: 0 !important;
-                        font-size: 12pt !important;
+                        font-size: 9pt !important;
+                        line-height: 1.1 !important;
                     }
+                    .thermal-receipt pre { margin: 0 !important; line-height: 0.9 !important; }
+                    .thermal-receipt > div { margin-top: 2px !important; margin-bottom: 2px !important; }
+                    .thermal-receipt .mb-1 { margin-bottom: 2px !important; }
+                    .thermal-receipt img { height: 32px !important; }
+                    .thermal-receipt .h-10 { height: 28px !important; }
+                    .thermal-receipt .mt-2 { margin-top: 2px !important; }
                     @page {
                         size: 80mm auto;
                         margin: 0;
@@ -329,8 +336,15 @@ export function KitchenReceipt({ transaction }) {
                     .kitchen-receipt {
                         width: 58mm !important;
                         padding: 0 !important;
-                        font-size: 11pt !important;
+                        font-size: 9pt !important;
+                        line-height: 1.1 !important;
                     }
+                    .kitchen-receipt pre { margin: 0 !important; line-height: 0.9 !important; }
+                    .kitchen-receipt > div { margin-top: 2px !important; margin-bottom: 2px !important; }
+                    .kitchen-receipt .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 3px !important; }
+                    .kitchen-receipt .text-base { font-size: 10pt !important; }
+                    .kitchen-receipt .text-sm { font-size: 9pt !important; }
+                    .kitchen-receipt .mt-1 { margin-top: 1px !important; }
                 }
             `}</style>
         </div>

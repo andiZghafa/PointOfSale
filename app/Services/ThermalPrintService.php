@@ -76,7 +76,7 @@ class ThermalPrintService
     {
         $text = $this->generateReceiptText($transaction, '80mm');
 
-        return '<pre style="font-family:monospace;font-size:12px;line-height:1.4;width:80mm;margin:0;padding:4mm;">'.e($text).'</pre>';
+        return '<pre style="font-family:monospace;font-size:10px;line-height:1.15;width:80mm;margin:0;padding:2mm;">'.e($text).'</pre>';
     }
 
     private function center(string $text, int $width): string
