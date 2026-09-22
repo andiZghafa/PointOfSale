@@ -42,6 +42,7 @@ export default function Index({
     carts = [],
     carts_total = 0,
     heldCarts = [],
+    activeHoldSession = null,
     products = [],
     categories = [],
     initialPricingPreview = { items: [], summary: {} },
@@ -66,6 +67,8 @@ export default function Index({
     const [isLoadingPricing, setIsLoadingPricing] = useState(false);
     const [discountInput, setDiscountInput] = useState("");
     const [cashInput, setCashInput] = useState("");
+    const [remarksInput, setRemarksInput] = useState("");
+    const [remarksEnabled, setRemarksEnabled] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [mobileView, setMobileView] = useState("products"); // 'products' | 'cart'
@@ -322,21 +325,25 @@ export default function Index({
 
         setIsHolding(true);
 
-        router.post(
-            route("transactions.hold"),
-            { label },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    toast.success("Transaksi ditahan");
-                    setIsHolding(false);
-                },
-                onError: (errors) => {
-                    toast.error(errors?.message || "Gagal menahan transaksi");
-                    setIsHolding(false);
-                },
+        try {
+            const response = await axios.post(route("transactions.hold"), {
+                label,
+            });
+            const printUrl = response.data?.print_url;
+
+            if (printUrl) {
+                window.location.assign(printUrl);
+                return;
             }
-        );
+
+            toast.success(response.data?.message || "Transaksi ditahan");
+            router.visit(route("transactions.index"), { replace: true });
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message || "Gagal menahan transaksi"
+            );
+            setIsHolding(false);
+        }
     };
 
     // Keyboard shortcuts
@@ -422,10 +429,13 @@ export default function Index({
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
                 payment_method: paymentMethod,
+                remarks: remarksInput || null,
             };
             queueTransaction(payload).then(() => {
                 setCarts([]);
                 setPricingPreview(initialPricingPreview);
+                setRemarksInput("");
+                setRemarksEnabled(false);
                 toast.success("Transaksi disimpan offline. Akan dikirim saat online.");
             });
             setIsSubmitting(false);
@@ -440,12 +450,15 @@ export default function Index({
                 cash: isCashPayment ? cash : payable,
                 change: isCashPayment ? Math.max(cash - payable, 0) : 0,
                 payment_method: paymentMethod,
+                remarks: remarksInput || null,
             },
             {
                 onSuccess: () => {
                     setDiscountInput("");
                     setCashInput("");
                     setPaymentMethod("cash");
+                    setRemarksInput("");
+                    setRemarksEnabled(false);
                     setIsSubmitting(false);
                     toast.success("Transaksi berhasil!");
                 },
@@ -638,6 +651,7 @@ export default function Index({
                                     hasItems={carts.length > 0}
                                     onHold={handleHoldCart}
                                     isHolding={isHolding}
+                                    session={activeHoldSession}
                                 />
                             </div>
                         )}
@@ -940,6 +954,58 @@ export default function Index({
                                     </div>
                                 </div>
                             )}
+
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                                            Transaksi TWC
+                                        </p>
+                                        <p className="text-[11px] text-slate-400">
+                                            Tampilkan catatan pada struk
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={remarksEnabled}
+                                        onClick={() => {
+                                            const nextValue = !remarksEnabled;
+                                            setRemarksEnabled(nextValue);
+                                            if (!nextValue) setRemarksInput("");
+                                        }}
+                                        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                                            remarksEnabled
+                                                ? "bg-primary-500"
+                                                : "bg-slate-300 dark:bg-slate-700"
+                                        }`}
+                                    >
+                                        <span
+                                            className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                                                remarksEnabled
+                                                    ? "translate-x-5"
+                                                    : "translate-x-0"
+                                            }`}
+                                        />
+                                    </button>
+                                </div>
+                                {remarksEnabled && (
+                                    <div>
+                                        <input
+                                            type="text"
+                                            value={remarksInput}
+                                            onChange={(e) => setRemarksInput(e.target.value)}
+                                            placeholder="Maksimal 20 karakter"
+                                            maxLength={20}
+                                            autoFocus
+                                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-900"
+                                        />
+                                        <p className="mt-1 text-right text-[10px] text-slate-400">
+                                            {remarksInput.length}/20
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
 

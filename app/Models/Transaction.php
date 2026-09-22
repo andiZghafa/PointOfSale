@@ -34,6 +34,7 @@ class Transaction extends Model
         'customer_voucher_name',
         'shipping_cost',
         'grand_total',
+        'remarks',
         'payment_method',
         'payment_status',
         'payment_reference',

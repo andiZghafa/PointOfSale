@@ -58,6 +58,12 @@ class TransactionController extends Controller
             $this->pricingService->previewCart($carts, null)
         );
 
+        $sessionCart = $carts->first(fn (Cart $cart) => filled($cart->hold_label));
+        $activeHoldSession = $sessionCart ? [
+            'label' => $sessionCart->hold_label,
+            'held_at' => $sessionCart->held_at?->toISOString(),
+        ] : null;
+
         // Get held carts grouped by hold_id
         $heldCarts = Cart::with('product:id,title,sell_price,image')
             ->where('cashier_id', $userId)
@@ -126,6 +132,7 @@ class TransactionController extends Controller
             'carts' => $carts,
             'carts_total' => $carts_total,
             'heldCarts' => $heldCarts,
+            'activeHoldSession' => $activeHoldSession,
             'products' => $products,
             'categories' => $categories,
             'initialPricingPreview' => $initialPricingPreview,
@@ -396,8 +403,10 @@ class TransactionController extends Controller
 
         // Generate unique hold ID
         $holdId = 'HOLD-'.strtoupper(uniqid());
-        $label = $request->label ?: 'Transaksi '.now()->format('H:i');
-
+        $sessionCart = $activeCarts->first(fn (Cart $cart) => filled($cart->hold_label));
+        $label = $request->filled('label')
+            ? trim($request->string('label')->toString())
+            : ($sessionCart?->hold_label ?: 'Transaksi '.now()->format('H:i'));
         // Mark all active cart items as held
         Cart::where('cashier_id', $userId)
             ->where('warehouse_id', $this->cashierShiftService->getActiveShiftForUser($userId)?->warehouse_id)
@@ -408,7 +417,85 @@ class TransactionController extends Controller
                 'held_at' => now(),
             ]);
 
-        return back()->with('success', 'Transaksi ditahan: '.$label);
+        $hasNewItems = $activeCarts->contains(
+            fn (Cart $cart) => (int) $cart->qty > (int) $cart->hold_printed_qty
+        );
+
+        if (! $hasNewItems) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Open Bill ditahan tanpa item tambahan untuk dicetak.',
+                    'print_url' => null,
+                ]);
+            }
+
+            return to_route('transactions.index')
+                ->with('success', 'Open Bill ditahan tanpa item tambahan untuk dicetak.');
+        }
+
+        if ($request->expectsJson()) {
+            session()->put('hold_auto_print_id', $holdId);
+
+            return response()->json([
+                'message' => 'Open Bill ditahan. Menyiapkan cetak tambahan.',
+                'print_url' => route('transactions.hold.print', $holdId),
+            ]);
+        }
+
+        return to_route('transactions.hold.print', $holdId)
+            ->with('hold_auto_print_id', $holdId);
+    }
+
+    public function printHold(string $holdId)
+    {
+        $user = auth()->user();
+        $warehouseId = $this->cashierShiftService->getActiveShiftForUser($user->id)?->warehouse_id;
+        $carts = Cart::with('product:id,title')
+            ->where('cashier_id', $user->id)
+            ->when($warehouseId, fn ($query) => $query->where('warehouse_id', $warehouseId))
+            ->forHold($holdId)
+            ->get();
+
+        if ($carts->isEmpty()) {
+            return to_route('transactions.index')->with('error', 'Open Bill tidak ditemukan.');
+        }
+
+        $autoPrintId = session()->pull('hold_auto_print_id');
+        if (! is_string($autoPrintId) || ! hash_equals($holdId, $autoPrintId)) {
+            return to_route('transactions.index')->with('error', 'Struk Open Bill hanya dicetak saat transaksi ditahan.');
+        }
+
+        $first = $carts->first();
+        $newItems = $carts
+            ->map(fn (Cart $cart) => [
+                'id' => $cart->id,
+                'qty' => max(0, (int) $cart->qty - (int) $cart->hold_printed_qty),
+                'product' => ['title' => $cart->product?->title],
+            ])
+            ->filter(fn (array $item) => $item['qty'] > 0)
+            ->values();
+
+        if ($newItems->isEmpty()) {
+            return to_route('transactions.index')
+                ->with('success', 'Open Bill tidak memiliki item tambahan untuk dicetak.');
+        }
+
+        foreach ($carts as $cart) {
+            if ((int) $cart->qty > (int) $cart->hold_printed_qty) {
+                $cart->update(['hold_printed_qty' => (int) $cart->qty]);
+            }
+        }
+
+        return Inertia::render('Dashboard/Transactions/HoldPrint', [
+            'hold' => [
+                'hold_id' => $holdId,
+                'label' => $first->hold_label,
+                'held_at' => $first->held_at?->toISOString(),
+                'cashier' => ['name' => $user->name],
+                'items' => $newItems,
+            ],
+            'autoPrint' => true,
+        ]);
     }
 
     /**
@@ -457,13 +544,11 @@ class TransactionController extends Controller
             ], 422);
         }
 
-        // Resume by clearing hold info
+        // Resume the bill while retaining its session label.
         Cart::where('cashier_id', $userId)
             ->forHold($holdId)
             ->update([
                 'hold_id' => null,
-                'hold_label' => null,
-                'held_at' => null,
             ]);
 
         return back()->with('success', 'Transaksi dilanjutkan');
@@ -550,6 +635,10 @@ class TransactionController extends Controller
      */
     public function store(Request $request)
     {
+        $request->validate([
+            'remarks' => ['nullable', 'string', 'max:20'],
+        ]);
+
         $paymentMethod = strtolower((string) $request->input(
             'payment_method',
             $request->input('payment_gateway', 'cash')
@@ -647,6 +736,9 @@ class TransactionController extends Controller
                 'customer_voucher_name' => data_get($checkoutPreview, 'voucher.name'),
                 'shipping_cost' => $shippingCost,
                 'grand_total' => $grandTotal,
+                'remarks' => $request->filled('remarks')
+                    ? trim($request->string('remarks')->toString())
+                    : null,
                 'payment_method' => $paymentMethod,
                 'payment_status' => 'paid',
                 'bank_account_id' => null,
@@ -668,6 +760,10 @@ class TransactionController extends Controller
                     'unit_id' => $cart->unit_id,
                     'conversion_factor' => $cart->conversion_factor,
                     'qty' => $cart->qty,
+                    'kitchen_print_qty' => max(
+                        0,
+                        (int) $cart->qty - (int) $cart->hold_printed_qty
+                    ),
                     'base_unit_price' => $baseUnitPrice,
                     'unit_price' => $unitPrice,
                     'price' => $lineTotal,

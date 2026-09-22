@@ -13,16 +13,15 @@ import {
 export default function Edit({ category }) {
     const { errors } = usePage().props;
 
-    const { data, setData, post, processing } = useForm({
+    const { data, setData, put, processing } = useForm({
         id: category.id,
         name: category.name,
-        description: category.description,
-        _method: "PUT",
+        description: category.description || "",
     });
 
     const submit = (e) => {
         e.preventDefault();
-        post(route("categories.update", category.id), {
+        put(route("categories.update", category.id), {
             onSuccess: () => toast.success("Kategori berhasil diperbarui"),
             onError: () => toast.error("Gagal memperbarui kategori"),
         });

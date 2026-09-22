@@ -1,26 +1,41 @@
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import { IconArrowLeft, IconPrinter, IconReceipt } from "@tabler/icons-react";
 import ThermalReceipt, {
     KitchenReceipt,
 } from "@/Components/Receipt/ThermalReceipt";
 
-function ReceiptBatch({ transaction, store }) {
+const hasKitchenItems = (transaction) =>
+    (transaction?.details || []).some((item) => {
+        if (
+            item.kitchen_print_qty === null ||
+            item.kitchen_print_qty === undefined
+        ) {
+            return Number(item.qty) > 0;
+        }
+
+        return Number(item.kitchen_print_qty) > 0;
+    });
+
+function ReceiptBatch({ transaction, store, printPhase }) {
     return (
         <div className="receipt-print-batch">
-            <section className="receipt-print-page">
-                <ThermalReceipt
-                    transaction={transaction}
-                    storeName={store.name}
-                    storeAddress={store.address}
-                    storePhone={store.phone}
-                    storeEmail={store.email}
-                    storeWebsite={store.website}
-                />
-            </section>
-            <section className="receipt-print-page receipt-kitchen-page">
-                <KitchenReceipt transaction={transaction} />
-            </section>
+            {printPhase === "transaction" ? (
+                <section className="receipt-print-page">
+                    <ThermalReceipt
+                        transaction={transaction}
+                        storeName={store.name}
+                        storeAddress={store.address}
+                        storePhone={store.phone}
+                        storeEmail={store.email}
+                        storeWebsite={store.website}
+                    />
+                </section>
+            ) : (
+                <section className="receipt-print-page receipt-kitchen-page">
+                    <KitchenReceipt transaction={transaction} />
+                </section>
+            )}
         </div>
     );
 }
@@ -28,6 +43,12 @@ function ReceiptBatch({ transaction, store }) {
 export default function Print({ transaction, autoPrint = false, canReprint = false }) {
     const { storeProfile } = usePage().props;
     const printStarted = useRef(false);
+    const printKitchen = hasKitchenItems(transaction);
+    const [printPhase, setPrintPhase] = useState("transaction");
+    const printPhaseRef = useRef("transaction");
+    const sequenceActiveRef = useRef(false);
+    const returnToCashierRef = useRef(false);
+    const printTimerRef = useRef(null);
     const store = {
         name: storeProfile?.name || "Toko Anda",
         address: storeProfile?.address || "",
@@ -36,26 +57,59 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
         website: storeProfile?.website || "",
     };
 
+    const printCurrentPhase = useCallback((phase) => {
+        printPhaseRef.current = phase;
+        setPrintPhase(phase);
+        window.clearTimeout(printTimerRef.current);
+        printTimerRef.current = window.setTimeout(() => window.print(), 300);
+    }, []);
+
+    const startPrintSequence = useCallback(
+        (returnToCashier = false) => {
+            if (sequenceActiveRef.current) return;
+
+            sequenceActiveRef.current = true;
+            returnToCashierRef.current = returnToCashier;
+            printCurrentPhase("transaction");
+        },
+        [printCurrentPhase]
+    );
+
     useEffect(() => {
-        if (!autoPrint || printStarted.current) return undefined;
+        const handleAfterPrint = () => {
+            if (!sequenceActiveRef.current) return;
 
-        printStarted.current = true;
-        let redirected = false;
-        const returnToCashier = () => {
-            if (redirected) return;
-            redirected = true;
-            router.visit(route("transactions.index"), { replace: true });
+            if (printPhaseRef.current === "transaction" && printKitchen) {
+                printCurrentPhase("kitchen");
+                return;
+            }
+
+            sequenceActiveRef.current = false;
+            if (returnToCashierRef.current) {
+                router.visit(route("transactions.index"), { replace: true });
+            }
         };
-        const timer = window.setTimeout(() => window.print(), 250);
 
-        window.addEventListener("afterprint", returnToCashier, { once: true });
+        window.addEventListener("afterprint", handleAfterPrint);
 
         return () => {
-            window.clearTimeout(timer);
-            window.removeEventListener("afterprint", returnToCashier);
-            printStarted.current = false;
+            window.removeEventListener("afterprint", handleAfterPrint);
+            window.clearTimeout(printTimerRef.current);
         };
-    }, [autoPrint]);
+    }, [printCurrentPhase, printKitchen]);
+
+    useEffect(() => {
+        if (!autoPrint || printStarted.current) return;
+
+        printStarted.current = true;
+        startPrintSequence(true);
+
+        return () => {
+            printStarted.current = false;
+            sequenceActiveRef.current = false;
+            window.clearTimeout(printTimerRef.current);
+        };
+    }, [autoPrint, startPrintSequence]);
 
     return (
         <>
@@ -65,19 +119,13 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                 .receipt-print-batch { display: none; }
 
                 @media print {
-                    @page { size: 80mm auto; margin: 0; }
+                    @page { size: ${printPhase === "kitchen" ? "58mm" : "80mm"} auto; margin: 0; }
                     html, body { margin: 0 !important; padding: 0 !important; background: white !important; }
                     .receipt-screen { display: none !important; }
-                    .receipt-print-batch { display: block !important; width: 80mm; }
+                    .receipt-print-batch { display: block !important; width: ${printPhase === "kitchen" ? "58mm" : "80mm"}; }
                     .receipt-print-page {
-                        width: 80mm;
+                        width: ${printPhase === "kitchen" ? "58mm" : "80mm"};
                         min-height: 1px;
-                        page-break-after: always;
-                        break-after: page;
-                    }
-                    .receipt-print-page:last-child {
-                        page-break-after: auto;
-                        break-after: auto;
                     }
                     .receipt-kitchen-page { display: flex; justify-content: flex-start; }
                 }
@@ -90,10 +138,16 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                             <IconPrinter size={32} className="animate-pulse" />
                         </div>
                         <h1 className="mt-5 text-xl font-bold text-slate-900 dark:text-white">
-                            Mencetak dua struk
+                            {printPhase === "kitchen"
+                                ? "Mencetak struk dapur"
+                                : "Mencetak struk transaksi"}
                         </h1>
                         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                            Struk transaksi dan struk dapur sedang dikirim dalam satu pekerjaan cetak.
+                            {printPhase === "kitchen"
+                                ? "Dialog cetak kedua berisi tambahan item untuk dapur."
+                                : printKitchen
+                                ? "Setelah dialog ini selesai, dialog struk dapur akan muncul otomatis."
+                                : "Tidak ada item baru untuk dapur, jadi hanya struk transaksi yang dicetak."}
                         </p>
                     </div>
                 ) : (
@@ -109,16 +163,16 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                             {canReprint && (
                                 <button
                                     type="button"
-                                    onClick={() => window.print()}
+                                    onClick={() => startPrintSequence(false)}
                                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-600"
                                 >
                                     <IconPrinter size={18} />
-                                    Cetak 2 Struk
+                                    {printKitchen ? "Cetak 2 Tahap" : "Cetak Struk Transaksi"}
                                 </button>
                             )}
                         </div>
 
-                        <div className="grid gap-6 lg:grid-cols-2">
+                        <div className={`grid gap-6 ${printKitchen ? "lg:grid-cols-2" : ""}`}>
                             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
                                 <h2 className="mb-4 flex items-center gap-2 font-bold text-slate-900">
                                     <IconReceipt size={18} />
@@ -135,21 +189,27 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                                     />
                                 </div>
                             </section>
-                            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
-                                <h2 className="mb-4 flex items-center gap-2 font-bold text-slate-900">
-                                    <IconReceipt size={18} />
-                                    Struk Dapur
-                                </h2>
-                                <div className="overflow-x-auto">
-                                    <KitchenReceipt transaction={transaction} />
-                                </div>
-                            </section>
+                            {printKitchen && (
+                                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+                                    <h2 className="mb-4 flex items-center gap-2 font-bold text-slate-900">
+                                        <IconReceipt size={18} />
+                                        Struk Dapur
+                                    </h2>
+                                    <div className="overflow-x-auto">
+                                        <KitchenReceipt transaction={transaction} />
+                                    </div>
+                                </section>
+                            )}
                         </div>
                     </div>
                 )}
             </div>
 
-            <ReceiptBatch transaction={transaction} store={store} />
+            <ReceiptBatch
+                transaction={transaction}
+                store={store}
+                printPhase={printPhase}
+            />
         </>
     );
 }

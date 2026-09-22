@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class CategoryController extends Controller
@@ -46,28 +46,18 @@ class CategoryController extends Controller
      */
     public function store(Request $request)
     {
-        /**
-         * validate
-         */
-        $request->validate([
-            'image' => 'required|image|mimes:jpeg,jpg,png|max:2048',
-            'name' => 'required',
-            'description' => 'required',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('categories', 'name')],
+            'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        // upload image
-        $image = $request->file('image');
-        $image->storeAs('public/category', $image->hashName());
-
-        // create category
         Category::create([
-            'image' => $image->hashName(),
-            'name' => $request->name,
-            'description' => $request->description,
+            'image' => null,
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? '',
         ]);
 
-        // redirect
-        return to_route('categories.index');
+        return to_route('categories.index')->with('success', 'Kategori berhasil ditambahkan.');
     }
 
     /**
@@ -91,40 +81,22 @@ class CategoryController extends Controller
      */
     public function update(Request $request, Category $category)
     {
-        /**
-         * validate
-         */
-        $request->validate([
-            'name' => 'required',
-            'description' => 'required',
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('categories', 'name')->ignore($category->id),
+            ],
+            'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        // check image update
-        if ($request->file('image')) {
-
-            // remove old image
-            Storage::disk('local')->delete('public/category/'.basename($category->image));
-
-            // upload new image
-            $image = $request->file('image');
-            $image->storeAs('public/category', $image->hashName());
-
-            // update category with new image
-            $category->update([
-                'image' => $image->hashName(),
-                'name' => $request->name,
-                'description' => $request->description,
-            ]);
-        }
-
-        // update category without image
         $category->update([
-            'name' => $request->name,
-            'description' => $request->description,
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? '',
         ]);
 
-        // redirect
-        return to_route('categories.index');
+        return to_route('categories.index')->with('success', 'Kategori berhasil diperbarui.');
     }
 
     /**
@@ -138,10 +110,6 @@ class CategoryController extends Controller
         // find by ID
         $category = Category::findOrFail($id);
 
-        // remove image
-        Storage::disk('local')->delete('public/category/'.basename($category->image));
-
-        // delete
         $category->delete();
 
         // redirect

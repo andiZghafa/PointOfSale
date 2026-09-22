@@ -72,6 +72,7 @@ class TransactionFlowTest extends TestCase
                 'grand_total' => $grandTotal,
                 'cash' => $cashPaid,
                 'change' => $cashPaid - $grandTotal,
+                'remarks' => 'Pesanan dibungkus',
             ]);
 
         $transaction = Transaction::with(['details', 'profits'])->latest('id')->first();
@@ -88,12 +89,14 @@ class TransactionFlowTest extends TestCase
         $this->assertSame($cashPaid - $grandTotal, (int) $transaction->change);
         $this->assertSame('cash', $transaction->payment_method);
         $this->assertSame('paid', $transaction->payment_status);
+        $this->assertSame('Pesanan dibungkus', $transaction->remarks);
         $this->assertNull($transaction->payment_url);
 
         $this->assertSame(1, $transaction->details->count());
         $detail = $transaction->details->first();
         $this->assertSame($product->id, $detail->product_id);
         $this->assertSame($quantity, (int) $detail->qty);
+        $this->assertSame($quantity, (int) $detail->kitchen_print_qty);
         $this->assertSame($cart->price, (int) $detail->price);
 
         $this->assertSame(1, $transaction->profits->count());
@@ -190,6 +193,135 @@ class TransactionFlowTest extends TestCase
                 $this->assertIsInt($serializedCategory['id']);
                 $this->assertSame($shift->id, $page->toArray()['props']['activeCashierShift']['id']);
             });
+    }
+
+    public function test_held_bill_prints_automatically_and_keeps_session_label_when_resumed(): void
+    {
+        $cashier = $this->createCashier();
+        $this->openShiftFor($cashier);
+        $product = $this->createProduct();
+        $cart = Cart::create([
+            'cashier_id' => $cashier->id,
+            'product_id' => $product->id,
+            'qty' => 2,
+            'price' => $product->sell_price * 2,
+        ]);
+
+        $holdResponse = $this
+            ->actingAs($cashier)
+            ->post(route('transactions.hold'), [
+                'label' => 'Meja Jamu 01',
+            ]);
+
+        $heldCart = $cart->fresh();
+        $this->assertNotNull($heldCart->hold_id);
+        $this->assertSame('Meja Jamu 01', $heldCart->hold_label);
+        $holdResponse->assertRedirect(route('transactions.hold.print', $heldCart->hold_id));
+
+        $this
+            ->withSession(['hold_auto_print_id' => $heldCart->hold_id])
+            ->actingAs($cashier)
+            ->get(route('transactions.hold.print', $heldCart->hold_id))
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('Dashboard/Transactions/HoldPrint')
+                    ->where('autoPrint', true)
+                    ->where('hold.label', 'Meja Jamu 01')
+                    ->where('hold.items.0.product.title', $product->title)
+                    ->where('hold.items.0.qty', 2)
+            );
+
+        $this->assertSame(2, $cart->fresh()->hold_printed_qty);
+
+        $this
+            ->actingAs($cashier)
+            ->post(route('transactions.resume', $heldCart->hold_id))
+            ->assertRedirect();
+
+        $resumedCart = $cart->fresh();
+        $this->assertNull($resumedCart->hold_id);
+        $this->assertSame('Meja Jamu 01', $resumedCart->hold_label);
+
+        $this
+            ->actingAs($cashier)
+            ->get(route('transactions.index'))
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('activeHoldSession.label', 'Meja Jamu 01')
+            );
+
+        $cart->update([
+            'qty' => 3,
+            'price' => $product->sell_price * 3,
+        ]);
+        $additionalProduct = $this->createProduct();
+        $additionalProduct->update(['title' => 'Produk Tambahan']);
+        $additionalCart = Cart::create([
+            'cashier_id' => $cashier->id,
+            'product_id' => $additionalProduct->id,
+            'qty' => 1,
+            'price' => $additionalProduct->sell_price,
+        ]);
+
+        $secondHoldResponse = $this
+            ->actingAs($cashier)
+            ->postJson(route('transactions.hold'));
+        $secondHeldCart = $cart->fresh();
+
+        $secondHoldResponse
+            ->assertOk()
+            ->assertJsonPath('print_url', route('transactions.hold.print', $secondHeldCart->hold_id));
+        $this->assertSame('Meja Jamu 01', $secondHeldCart->hold_label);
+
+        $this
+            ->actingAs($cashier)
+            ->get(route('transactions.hold.print', $secondHeldCart->hold_id))
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('hold.label', 'Meja Jamu 01')
+                    ->where('hold.items.0.product.title', $product->title)
+                    ->where('hold.items.0.qty', 1)
+                    ->where('hold.items.1.product.title', 'Produk Tambahan')
+                    ->where('hold.items.1.qty', 1)
+            );
+
+        $this->assertSame(3, $cart->fresh()->hold_printed_qty);
+        $this->assertSame(1, $additionalCart->fresh()->hold_printed_qty);
+
+        $this
+            ->actingAs($cashier)
+            ->post(route('transactions.resume', $secondHeldCart->hold_id))
+            ->assertRedirect();
+
+        $this
+            ->actingAs($cashier)
+            ->post(route('transactions.hold'))
+            ->assertRedirect(route('transactions.index'))
+            ->assertSessionMissing('hold_auto_print_id');
+
+        $finalHoldId = $cart->fresh()->hold_id;
+        $this
+            ->actingAs($cashier)
+            ->post(route('transactions.resume', $finalHoldId))
+            ->assertRedirect();
+
+        $this
+            ->actingAs($cashier)
+            ->post(route('transactions.store'), [
+                'discount' => 0,
+                'cash' => 500000,
+                'payment_method' => 'cash',
+            ])
+            ->assertRedirect();
+
+        $completedTransaction = Transaction::with('details')->latest('id')->first();
+        $this->assertTrue(
+            $completedTransaction->details->every(
+                fn ($detail) => (int) $detail->kitchen_print_qty === 0
+            )
+        );
     }
 
     public function test_cashier_can_complete_edc_payment_without_customer_or_follow_up_action(): void

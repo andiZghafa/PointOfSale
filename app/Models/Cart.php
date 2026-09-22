@@ -10,11 +10,12 @@ class Cart extends Model
     use HasFactory;
 
     protected $fillable = [
-        'cashier_id', 'warehouse_id', 'product_id', 'unit_id', 'conversion_factor', 'qty', 'price', 'hold_id', 'hold_label', 'held_at',
+        'cashier_id', 'warehouse_id', 'product_id', 'unit_id', 'conversion_factor', 'qty', 'price', 'hold_id', 'hold_label', 'hold_printed_qty', 'held_at',
     ];
 
     protected $casts = [
         'held_at' => 'datetime',
+        'hold_printed_qty' => 'integer',
         'conversion_factor' => 'decimal:4',
     ];
 

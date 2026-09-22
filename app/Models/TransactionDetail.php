@@ -20,6 +20,7 @@ class TransactionDetail extends Model
         'unit_id',
         'conversion_factor',
         'qty',
+        'kitchen_print_qty',
         'base_unit_price',
         'unit_price',
         'price',
@@ -33,6 +34,7 @@ class TransactionDetail extends Model
 
     protected $casts = [
         'qty' => 'integer',
+        'kitchen_print_qty' => 'integer',
         'base_unit_price' => 'integer',
         'unit_price' => 'integer',
         'price' => 'integer',

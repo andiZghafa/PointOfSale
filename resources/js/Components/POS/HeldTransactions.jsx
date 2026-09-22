@@ -183,57 +183,77 @@ export default function HeldTransactions({
 /**
  * HoldButton - Compact button to hold current transaction
  */
-export function HoldButton({ hasItems = false, onHold, isHolding = false }) {
+export function HoldButton({
+    hasItems = false,
+    onHold,
+    isHolding = false,
+    session = null,
+}) {
     const [showLabelInput, setShowLabelInput] = useState(false);
-    const [label, setLabel] = useState("");
+    const [label, setLabel] = useState(session?.label || "");
 
-    const handleHold = () => {
-        onHold(label || null);
-        setLabel("");
-        setShowLabelInput(false);
+    const openForm = () => {
+        setLabel(session?.label || "");
+        setShowLabelInput(true);
     };
+
+    const handleHold = () => onHold(label || null);
 
     if (!hasItems) return null;
 
     if (showLabelInput) {
         return (
-            <div className="flex gap-2">
-                <input
-                    type="text"
-                    value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                    placeholder="Label (opsional)"
-                    className="flex-1 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                    autoFocus
-                    onKeyDown={(e) => {
-                        if (e.key === "Enter") handleHold();
-                        if (e.key === "Escape") setShowLabelInput(false);
-                    }}
-                />
+            <div className="space-y-2">
+                <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                        <input
+                            type="text"
+                            value={label}
+                            onChange={(e) => setLabel(e.target.value)}
+                            placeholder="Nama Open Bill (opsional)"
+                            maxLength={50}
+                            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+                            autoFocus
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") handleHold();
+                                if (e.key === "Escape") setShowLabelInput(false);
+                            }}
+                        />
+                    </div>
+                    <button
+                        onClick={() => setShowLabelInput(false)}
+                        className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                        <IconX size={14} className="text-slate-500" />
+                    </button>
+                </div>
                 <button
                     onClick={handleHold}
                     disabled={isHolding}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold disabled:opacity-50"
+                    className="w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
                 >
-                    {isHolding ? "..." : "OK"}
-                </button>
-                <button
-                    onClick={() => setShowLabelInput(false)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                    <IconX size={14} className="text-slate-500" />
+                    {isHolding ? "Menahan & mencetak..." : "Tahan & Cetak Struk"}
                 </button>
             </div>
         );
     }
 
     return (
-        <button
-            onClick={() => setShowLabelInput(true)}
-            className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg border border-dashed border-amber-400 dark:border-amber-700 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-medium transition-colors"
-        >
-            <IconClock size={14} />
-            Tahan
-        </button>
+        <div className="space-y-2">
+            {session && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-800 dark:bg-emerald-950/30">
+                    <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                        Open Bill: {session.label}
+                    </p>
+                </div>
+            )}
+            <button
+                onClick={openForm}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-amber-400 px-3 py-2 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-50 dark:border-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/30"
+            >
+                <IconClock size={14} />
+                {session ? "Tahan & Cetak Tambahan" : "Tahan"}
+            </button>
+        </div>
     );
 }

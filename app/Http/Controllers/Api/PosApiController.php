@@ -429,8 +429,10 @@ class PosApiController extends Controller
         }
 
         $holdId = 'HOLD-'.strtoupper(Str::random(10));
-        $label = $validated['label'] ?? 'Transaksi '.now()->format('H:i');
-
+        $sessionCart = $activeCarts->first(fn (Cart $cart) => filled($cart->hold_label));
+        $label = filled($validated['label'] ?? null)
+            ? trim($validated['label'])
+            : ($sessionCart?->hold_label ?: 'Transaksi '.now()->format('H:i'));
         Cart::where('cashier_id', $userId)->active()->update([
             'hold_id' => $holdId,
             'hold_label' => $label,
@@ -487,8 +489,6 @@ class PosApiController extends Controller
 
         Cart::where('cashier_id', $userId)->forHold($holdId)->update([
             'hold_id' => null,
-            'hold_label' => null,
-            'held_at' => null,
         ]);
 
         return $this->ok(null, 'Transaksi dilanjutkan');
@@ -526,6 +526,7 @@ class PosApiController extends Controller
             'bank_account_id' => ['nullable', 'integer', 'exists:bank_accounts,id'],
             'due_date' => ['nullable', 'date', 'required_if:payment_method,pay_later'],
             'customer_npwp' => ['nullable', 'string', 'max:50'],
+            'remarks' => ['nullable', 'string', 'max:20'],
         ]);
 
         $isPayLater = $validated['payment_method'] === 'pay_later';
@@ -612,6 +613,9 @@ class PosApiController extends Controller
                     'customer_voucher_name' => data_get($checkoutPreview, 'voucher.name'),
                     'shipping_cost' => $shippingCost,
                     'grand_total' => $grandTotal,
+                    'remarks' => filled($validated['remarks'] ?? null)
+                        ? trim($validated['remarks'])
+                        : null,
                     'payment_method' => $isPayLater ? 'pay_later' : ($paymentGateway ?: 'cash'),
                     'payment_status' => $isCashPayment ? 'paid' : ($isPayLater ? 'unpaid' : 'pending'),
                     'bank_account_id' => $paymentGateway === 'bank_transfer' ? ($validated['bank_account_id'] ?? null) : null,
@@ -633,6 +637,10 @@ class PosApiController extends Controller
                         'unit_id' => $cart->unit_id,
                         'conversion_factor' => $cart->conversion_factor,
                         'qty' => $cart->qty,
+                        'kitchen_print_qty' => max(
+                            0,
+                            (int) $cart->qty - (int) $cart->hold_printed_qty
+                        ),
                         'base_unit_price' => $baseUnitPrice,
                         'unit_price' => $unitPrice,
                         'price' => $lineTotal,

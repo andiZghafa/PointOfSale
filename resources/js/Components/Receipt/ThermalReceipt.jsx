@@ -242,6 +242,13 @@ export default function ThermalReceipt({
 
             <pre className="whitespace-pre-wrap">{line}</pre>
 
+            {transaction?.remarks && (
+                <>
+                    <p className="my-2 break-words">Transaksi TWC: {transaction.remarks}</p>
+                    <pre className="whitespace-pre-wrap">{line}</pre>
+                </>
+            )}
+
             {/* Footer */}
             <div className="text-center mt-2">
                 <p className="text-xs">Terima kasih</p>
@@ -291,7 +298,16 @@ export function KitchenReceipt({ transaction }) {
         });
     };
 
-    const items = transaction?.details ?? [];
+    const items = (transaction?.details ?? [])
+        .map((item) => ({
+            ...item,
+            kitchen_print_qty:
+                item.kitchen_print_qty === null ||
+                item.kitchen_print_qty === undefined
+                    ? Number(item.qty) || 0
+                    : Number(item.kitchen_print_qty) || 0,
+        }))
+        .filter((item) => item.kitchen_print_qty > 0);
     const line = "-".repeat(28);
 
     return (
@@ -325,10 +341,16 @@ export function KitchenReceipt({ transaction }) {
                         <p className="break-words text-base font-black">
                             {item.product?.title || "Produk"}
                         </p>
-                        <p className="mt-1 text-sm">Jumlah: {Number(item.qty) || 1}</p>
+                        <p className="mt-1 text-sm">Jumlah: {item.kitchen_print_qty}</p>
                     </div>
                 ))}
             </div>
+            {transaction?.remarks && (
+                <>
+                    <pre className="whitespace-pre-wrap">{line}</pre>
+                    <p className="my-2 break-words">Transaksi TWC: {transaction.remarks}</p>
+                </>
+            )}
             <pre className="whitespace-pre-wrap">{line}</pre>
 
             <style>{`
@@ -345,6 +367,69 @@ export function KitchenReceipt({ transaction }) {
                     .kitchen-receipt .text-base { font-size: 10pt !important; }
                     .kitchen-receipt .text-sm { font-size: 9pt !important; }
                     .kitchen-receipt .mt-1 { margin-top: 1px !important; }
+                }
+            `}</style>
+        </div>
+    );
+}
+
+export function HoldReceipt({ hold }) {
+    const formatDateTime = (value) =>
+        new Date(value).toLocaleString("id-ID", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+        });
+    const line = "-".repeat(28);
+
+    return (
+        <div
+            className="hold-receipt font-mono text-sm font-bold leading-tight"
+            style={{ width: "58mm", padding: "2mm" }}
+        >
+            <p className="mb-1 text-center text-base font-black">OPEN BILL</p>
+            <pre className="whitespace-pre-wrap">{line}</pre>
+            <div className="my-1 space-y-1">
+                <div className="flex justify-between gap-2">
+                    <span>Open Bill:</span>
+                    <span className="text-right">{hold?.label || "-"}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                    <span>Tanggal:</span>
+                    <span className="text-right">{formatDateTime(hold?.held_at)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                    <span>Kasir:</span>
+                    <span className="text-right">{hold?.cashier?.name || "-"}</span>
+                </div>
+            </div>
+            <pre className="whitespace-pre-wrap">{line}</pre>
+            <div className="my-2 space-y-3">
+                {(hold?.items || []).map((item, index) => (
+                    <div key={item.id || index}>
+                        <p className="break-words text-base font-black">
+                            {item.product?.title || "Produk"}
+                        </p>
+                        <p className="mt-1 text-sm">Jumlah: {Number(item.qty) || 1}</p>
+                    </div>
+                ))}
+            </div>
+            <pre className="whitespace-pre-wrap">{line}</pre>
+
+            <style>{`
+                @media print {
+                    .hold-receipt {
+                        width: 58mm !important;
+                        padding: 0 !important;
+                        font-size: 9pt !important;
+                        line-height: 1.1 !important;
+                    }
+                    .hold-receipt pre { margin: 0 !important; line-height: 0.9 !important; }
+                    .hold-receipt > div { margin-top: 2px !important; margin-bottom: 2px !important; }
+                    .hold-receipt .text-base { font-size: 10pt !important; }
+                    .hold-receipt .text-sm { font-size: 9pt !important; }
                 }
             `}</style>
         </div>
