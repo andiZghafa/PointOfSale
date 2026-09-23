@@ -21,6 +21,7 @@ export default function Create() {
         email: "",
         password: "",
         password_confirmation: "",
+        email_verified: true,
         selectedRoles: [],
         warehouse_id: "",
         avatar: null,
@@ -153,6 +154,27 @@ export default function Create() {
                                 }
                                 errors={errors.password_confirmation}
                             />
+                            <label className="md:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+                                <Checkbox
+                                    checked={data.email_verified}
+                                    onChange={(event) =>
+                                        setData("email_verified", event.target.checked)
+                                    }
+                                />
+                                <span>
+                                    <span className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                        Email sudah dikonfirmasi
+                                    </span>
+                                    <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                                        Aktifkan agar pengguna dapat langsung masuk tanpa verifikasi email.
+                                    </span>
+                                </span>
+                            </label>
+                            {errors.email_verified && (
+                                <p className="md:col-span-2 text-xs text-danger-500">
+                                    {errors.email_verified}
+                                </p>
+                            )}
                         </div>
                     </div>
 

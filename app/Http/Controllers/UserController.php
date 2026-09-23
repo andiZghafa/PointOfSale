@@ -75,6 +75,9 @@ class UserController extends Controller
             'warehouse_id' => $request->warehouse_id,
         ]);
 
+        $user->email_verified_at = $request->boolean('email_verified') ? now() : null;
+        $user->save();
+
         // assign role to user
         $user->assignRole($request->selectedRoles);
 
@@ -151,6 +154,9 @@ class UserController extends Controller
             'warehouse_id' => $request->warehouse_id,
         ]);
 
+        $user->email_verified_at = $request->boolean('email_verified') ? ($user->email_verified_at ?? now()) : null;
+        $user->save();
+
         // assign role to user
         $user->syncRoles($request->selectedRoles);
 
@@ -210,6 +216,7 @@ class UserController extends Controller
         return [
             'name' => $user->name,
             'email' => $user->email,
+            'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'warehouse_id' => $user->warehouse_id,
             'avatar_changed' => $avatarChanged,
             'roles' => array_values($roles),
