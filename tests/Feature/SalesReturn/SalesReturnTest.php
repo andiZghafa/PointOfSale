@@ -127,6 +127,45 @@ class SalesReturnTest extends TestCase
                 ->where('transactions.data.0.return_approval.status', 'completed'));
     }
 
+    public function test_sandbox_return_does_not_restock_or_create_financial_records(): void
+    {
+        $cashier = $this->createUserWithPermissions([
+            'transactions-access',
+            'sales-returns-access',
+            'sales-returns-create',
+        ]);
+        $cashier->update(['is_sandbox' => true]);
+        $admin = $this->createUserWithPermissions([
+            'sales-returns-access',
+            'sales-returns-complete',
+        ]);
+
+        [$transaction, $detail, $product] = $this->createTransaction($cashier);
+        $transaction->forceFill(['is_sandbox' => true])->save();
+        $transaction->profits()->delete();
+        $stockBefore = (int) $product->stock;
+
+        $this->actingAs($cashier)->post(route('sales-returns.store', $transaction), [
+            'return_type' => 'refund_cash',
+            'items' => [[
+                'transaction_detail_id' => $detail->id,
+                'qty_return' => 1,
+                'return_reason' => 'Simulasi retur',
+                'restock_to_inventory' => true,
+            ]],
+        ])->assertSessionDoesntHaveErrors();
+
+        $salesReturn = SalesReturn::where('is_sandbox', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post(route('sales-returns.complete', $salesReturn))
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('completed', $salesReturn->fresh()->status);
+        $this->assertSame($stockBefore, (int) $product->fresh()->stock);
+        $this->assertSame(0, $transaction->profits()->count());
+    }
+
     public function test_qty_return_cannot_exceed_remaining_quantity(): void
     {
         $user = $this->createUserWithPermissions([

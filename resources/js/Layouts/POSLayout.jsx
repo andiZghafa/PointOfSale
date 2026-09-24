@@ -211,6 +211,11 @@ export default function POSLayout({ children }) {
                         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
                             {auth.user.name}
                         </p>
+                        {auth.user.is_sandbox && (
+                            <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                Sandbox
+                            </span>
+                        )}
                     </div>
 
                     {/* Logout */}

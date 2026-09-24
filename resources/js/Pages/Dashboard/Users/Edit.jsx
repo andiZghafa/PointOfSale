@@ -22,6 +22,7 @@ export default function Edit() {
         password: "",
         password_confirmation: "",
         email_verified: user.email_verified_at !== null,
+        is_sandbox: Boolean(user.is_sandbox),
         selectedRoles: user.roles.map((role) => role.name),
         warehouse_id: user.warehouse_id || "",
         avatar: null,
@@ -178,6 +179,27 @@ export default function Edit() {
                             {errors.email_verified && (
                                 <p className="md:col-span-2 text-xs text-danger-500">
                                     {errors.email_verified}
+                                </p>
+                            )}
+                            <label className="md:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+                                <Checkbox
+                                    checked={data.is_sandbox}
+                                    onChange={(event) =>
+                                        setData("is_sandbox", event.target.checked)
+                                    }
+                                />
+                                <span>
+                                    <span className="block text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                        User Sandbox
+                                    </span>
+                                    <span className="mt-1 block text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                                        Transaksi dan retur hanya untuk simulasi, tidak mengubah stok, omzet, settlement, loyalty, atau laporan.
+                                    </span>
+                                </span>
+                            </label>
+                            {errors.is_sandbox && (
+                                <p className="md:col-span-2 text-xs text-danger-500">
+                                    {errors.is_sandbox}
                                 </p>
                             )}
                         </div>

@@ -16,6 +16,7 @@ class SalesReturn extends Model
         'customer_id',
         'cashier_id',
         'cashier_shift_id',
+        'is_sandbox',
         'status',
         'return_type',
         'refund_amount',
@@ -30,6 +31,7 @@ class SalesReturn extends Model
         'customer_id' => 'integer',
         'cashier_id' => 'integer',
         'cashier_shift_id' => 'integer',
+        'is_sandbox' => 'boolean',
         'refund_amount' => 'integer',
         'credited_amount' => 'integer',
         'total_return_amount' => 'integer',
@@ -38,7 +40,7 @@ class SalesReturn extends Model
 
     public function transaction()
     {
-        return $this->belongsTo(Transaction::class);
+        return $this->belongsTo(Transaction::class)->withoutGlobalScope(Transaction::SANDBOX_SCOPE);
     }
 
     public function customer()

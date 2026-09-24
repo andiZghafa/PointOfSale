@@ -686,6 +686,7 @@ class TransactionController extends Controller
                 auth()->user()->id,
                 lockForUpdate: true
             );
+            $isSandbox = (bool) $activeShift->is_sandbox;
 
             $carts = Cart::with('product')
                 ->where('cashier_id', auth()->user()->id)
@@ -723,6 +724,7 @@ class TransactionController extends Controller
             $transaction = Transaction::create([
                 'cashier_id' => auth()->user()->id,
                 'cashier_shift_id' => $activeShift->id,
+                'is_sandbox' => $isSandbox,
                 'warehouse_id' => $activeShift->warehouse_id,
                 'customer_id' => $request->customer_id,
                 'invoice' => $invoice,
@@ -781,14 +783,16 @@ class TransactionController extends Controller
                 $netSellPrice = max(0, $lineTotal - $allocatedManualDiscount);
                 $profits = $netSellPrice - $total_buy_price;
 
-                $transaction->profits()->create([
-                    'transaction_id' => $transaction->id,
-                    'total' => $profits,
-                ]);
+                if (! $isSandbox) {
+                    $transaction->profits()->create([
+                        'transaction_id' => $transaction->id,
+                        'total' => $profits,
+                    ]);
+                }
 
                 $product = Product::find($cart->product_id);
 
-                if ($product->unlimited_stock) {
+                if ($isSandbox || $product->unlimited_stock) {
                     continue;
                 }
 
@@ -818,13 +822,15 @@ class TransactionController extends Controller
 
             Cart::where('cashier_id', auth()->user()->id)->active()->delete();
 
-            $this->loyaltyService->finalizeTransaction($transaction, $customer, $checkoutPreview);
+            if (! $isSandbox) {
+                $this->loyaltyService->finalizeTransaction($transaction, $customer, $checkoutPreview);
+            }
 
-            return $transaction->fresh(['customer']);
+            return Transaction::withSandbox()->with('customer')->findOrFail($transaction->id);
         });
 
         // Check if discount needs approval
-        if ($transaction->discount > 0 && $transaction->needsDiscountApproval()) {
+        if (! $transaction->is_sandbox && $transaction->discount > 0 && $transaction->needsDiscountApproval()) {
             $transaction->update([
                 'discount_approval_status' => 'pending',
                 'payment_status' => 'pending_approval',
@@ -858,9 +864,17 @@ class TransactionController extends Controller
         }
 
         // get transaction
-        $transaction = Transaction::with('details.product', 'details.pricingRule', 'cashier', 'customer', 'receivable', 'bankAccount')
+        $transaction = Transaction::withSandbox()
+            ->with('details.product', 'details.pricingRule', 'cashier', 'customer', 'receivable', 'bankAccount')
             ->where('invoice', $invoice)
             ->firstOrFail();
+
+        abort_unless(
+            ! $transaction->is_sandbox
+            || $transaction->cashier_id === auth()->id()
+            || auth()->user()?->isSuperAdmin(),
+            404
+        );
 
         return Inertia::render('Dashboard/Transactions/Print', [
             'transaction' => $transaction,
@@ -883,7 +897,9 @@ class TransactionController extends Controller
             'warehouse_id' => $request->input('warehouse_id'),
         ];
 
-        $query = Transaction::query()
+        $query = ($request->user()->is_sandbox
+            ? Transaction::withSandbox()->where('is_sandbox', true)
+            : Transaction::query())
             ->with([
                 'cashier:id,name',
                 'warehouse:id,code,name',

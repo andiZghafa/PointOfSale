@@ -66,16 +66,19 @@ class CashierShiftService
             'notes' => $notes,
             'warehouse_id' => $warehouseId,
             'status' => CashierShift::STATUS_OPEN,
+            'is_sandbox' => (bool) $cashier->is_sandbox,
         ]);
     }
 
     public function calculateSummary(CashierShift $shift): array
     {
-        $transactions = Transaction::query()
-            ->where('cashier_shift_id', $shift->id);
+        $transactions = Transaction::withSandbox()
+            ->where('cashier_shift_id', $shift->id)
+            ->where('is_sandbox', (bool) $shift->is_sandbox);
 
         $salesReturns = SalesReturn::query()
             ->where('cashier_shift_id', $shift->id)
+            ->where('is_sandbox', (bool) $shift->is_sandbox)
             ->where('status', 'completed');
 
         $cashSalesTotal = (int) (clone $transactions)

@@ -109,6 +109,46 @@ class TransactionFlowTest extends TestCase
         $this->assertSame($product->stock - $quantity, $product->fresh()->stock);
     }
 
+    public function test_sandbox_transaction_does_not_affect_operational_data_or_stock(): void
+    {
+        $cashier = $this->createCashier();
+        $cashier->update(['is_sandbox' => true]);
+        $shift = $this->openShiftFor($cashier);
+        $shift->update(['is_sandbox' => true]);
+        $product = $this->createProduct();
+        $stockBefore = (int) $product->stock;
+
+        Cart::create([
+            'cashier_id' => $cashier->id,
+            'product_id' => $product->id,
+            'qty' => 2,
+            'price' => $product->sell_price * 2,
+        ]);
+
+        $response = $this
+            ->actingAs($cashier)
+            ->post(route('transactions.store'), [
+                'discount' => 0,
+                'cash' => $product->sell_price * 2,
+                'payment_method' => 'cash',
+            ]);
+
+        $transaction = Transaction::withSandbox()->latest('id')->firstOrFail();
+
+        $response->assertRedirect(route('transactions.print', $transaction->invoice));
+        $this->assertTrue($transaction->is_sandbox);
+        $this->assertSame(0, Transaction::count());
+        $this->assertSame(1, Transaction::withSandbox()->count());
+        $this->assertSame(0, $transaction->profits()->count());
+        $this->assertSame($stockBefore, (int) $product->fresh()->stock);
+
+        $this->actingAs($cashier)
+            ->get(route('transactions.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('transactions.data', 1)
+                ->where('transactions.data.0.is_sandbox', true));
+    }
+
     public function test_cashier_can_open_one_time_auto_print_page_after_transaction(): void
     {
         $cashier = $this->createCashier();
@@ -416,6 +456,7 @@ class TransactionFlowTest extends TestCase
             'opening_cash' => 100000,
             'expected_cash' => 100000,
             'status' => 'open',
+            'is_sandbox' => (bool) $cashier->is_sandbox,
         ]);
     }
 

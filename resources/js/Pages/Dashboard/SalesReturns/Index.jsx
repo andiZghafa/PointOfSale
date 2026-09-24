@@ -153,7 +153,14 @@ export default function Index({ salesReturns, filters }) {
                                 rows.map((item) => (
                                     <tr key={item.id}>
                                         <td className="px-4 py-4 font-medium text-slate-900 dark:text-white">
-                                            {item.code}
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span>{item.code}</span>
+                                                {item.is_sandbox && (
+                                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                                                        Sandbox
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className="px-4 py-4">
                                             {item.transaction?.invoice || "-"}

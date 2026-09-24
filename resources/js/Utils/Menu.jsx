@@ -40,6 +40,7 @@ import {
     IconListDetails,
     IconBrandWhatsapp,
     IconToolsKitchen2,
+    IconTrashX,
 } from "@tabler/icons-react";
 import hasAnyPermission from "./Permission";
 import React from "react";
@@ -123,6 +124,13 @@ export default function Menu() {
                     active: url === "/dashboard/transactions/history" ? true : false,
                     icon: <IconClockHour6 size={20} strokeWidth={1.5} />,
                     permissions: hasAnyPermission(["transactions-access"]),
+                },
+                {
+                    title: "Pembersihan Transaksi",
+                    href: route("transactions.cleanup"),
+                    active: url.startsWith("/dashboard/transactions-cleanup"),
+                    icon: <IconTrashX size={20} strokeWidth={1.5} />,
+                    permissions: hasAnyPermission(["transaction-cleanup-access"]),
                 },
                 {
                     title: t("sidebar.items.salesReturns"),

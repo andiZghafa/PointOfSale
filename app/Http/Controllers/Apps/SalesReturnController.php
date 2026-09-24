@@ -54,6 +54,8 @@ class SalesReturnController extends Controller
 
         $salesReturns = SalesReturn::query()
             ->with(['transaction:id,invoice,payment_method,payment_status', 'customer:id,name', 'cashier:id,name'])
+            ->when($request->user()->is_sandbox, fn (Builder $query) => $query->where('is_sandbox', true))
+            ->when(! $request->user()->is_sandbox && ! $this->canApproveReturns($request), fn (Builder $query) => $query->where('is_sandbox', false))
             ->when(! $this->canApproveReturns($request), function (Builder $query) use ($request) {
                 $query->whereHas('transaction', function (Builder $builder) use ($request) {
                     $builder->where('cashier_id', $request->user()->id);
@@ -106,6 +108,7 @@ class SalesReturnController extends Controller
                 'customer_id' => $transaction->customer_id,
                 'cashier_id' => $request->user()?->id,
                 'cashier_shift_id' => $transaction->cashier_shift_id,
+                'is_sandbox' => (bool) $transaction->is_sandbox,
                 'status' => 'waiting_approval',
                 'return_type' => $payload['return_type'],
                 'refund_amount' => $payload['refund_amount'],
@@ -191,6 +194,7 @@ class SalesReturnController extends Controller
         $before = $this->salesReturnAuditPayload($salesReturn);
 
         DB::transaction(function () use ($request, $salesReturn) {
+            $isSandbox = (bool) ($salesReturn->is_sandbox || $salesReturn->transaction->is_sandbox);
             $cashierShiftId = $salesReturn->cashier_shift_id
                 ?: $salesReturn->transaction->cashier_shift_id;
 
@@ -239,7 +243,7 @@ class SalesReturnController extends Controller
             }
 
             foreach ($salesReturn->items as $item) {
-                if ($item->restock_to_inventory && $item->product) {
+                if (! $isSandbox && $item->restock_to_inventory && $item->product) {
                     $product = $item->product()->lockForUpdate()->first();
 
                     if ($product) {
@@ -274,10 +278,12 @@ class SalesReturnController extends Controller
                 $buyPrice = (int) ($item->product?->buy_price ?? 0);
                 $margin = ((int) $detail->price - $buyPrice) * (int) $item->qty_return;
 
-                Profit::create([
-                    'transaction_id' => $salesReturn->transaction_id,
-                    'total' => -$margin,
-                ]);
+                if (! $isSandbox) {
+                    Profit::create([
+                        'transaction_id' => $salesReturn->transaction_id,
+                        'total' => -$margin,
+                    ]);
+                }
             }
 
             $salesReturn->loadMissing('transaction.receivable');
@@ -297,7 +303,7 @@ class SalesReturnController extends Controller
                 'completed_at' => now(),
             ]);
 
-            if ($salesReturn->transaction->payment_method === 'pay_later' && $salesReturn->transaction->receivable) {
+            if (! $isSandbox && $salesReturn->transaction->payment_method === 'pay_later' && $salesReturn->transaction->receivable) {
                 $receivable = $salesReturn->transaction->receivable()->lockForUpdate()->first();
 
                 if ($receivable) {
@@ -313,7 +319,8 @@ class SalesReturnController extends Controller
             }
 
             if (
-                $salesReturn->return_type === 'store_credit'
+                ! $isSandbox
+                && $salesReturn->return_type === 'store_credit'
                 && $salesReturn->customer_id
                 && $salesReturn->credited_amount > 0
             ) {
@@ -365,7 +372,11 @@ class SalesReturnController extends Controller
 
     private function resolveAccessibleTransaction(Request $request, int $transactionId): Transaction
     {
-        return Transaction::query()
+        $query = $request->user()->is_sandbox
+            ? Transaction::withSandbox()->where('is_sandbox', true)
+            : Transaction::query();
+
+        return $query
             ->with([
                 'cashier:id,name',
                 'customer:id,name',
@@ -391,6 +402,8 @@ class SalesReturnController extends Controller
                 'items.product:id,title,barcode,sku,buy_price',
                 'items.transactionDetail:id,transaction_id,product_id,qty,price',
             ])
+            ->when($request->user()->is_sandbox, fn (Builder $query) => $query->where('is_sandbox', true))
+            ->when(! $request->user()->is_sandbox && ! $this->canApproveReturns($request), fn (Builder $query) => $query->where('is_sandbox', false))
             ->when(! $this->canApproveReturns($request), function (Builder $query) use ($request) {
                 $query->whereHas('transaction', fn (Builder $builder) => $builder->where('cashier_id', $request->user()->id));
             })

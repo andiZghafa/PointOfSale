@@ -35,6 +35,7 @@ class UserEmailVerificationStatusTest extends TestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'email_verified' => true,
+            'is_sandbox' => false,
             'warehouse_id' => null,
             'selectedRoles' => ['cashier'],
         ])->assertRedirect(route('users.index'));
@@ -55,6 +56,7 @@ class UserEmailVerificationStatusTest extends TestCase
             'password' => null,
             'password_confirmation' => null,
             'warehouse_id' => null,
+            'is_sandbox' => false,
             'selectedRoles' => ['cashier'],
         ];
 
@@ -71,5 +73,24 @@ class UserEmailVerificationStatusTest extends TestCase
         ])->assertRedirect(route('users.index'));
 
         $this->assertNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_admin_can_enable_sandbox_mode_for_a_user(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('cashier');
+
+        $this->put(route('users.update', $user), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'password' => null,
+            'password_confirmation' => null,
+            'email_verified' => true,
+            'is_sandbox' => true,
+            'warehouse_id' => null,
+            'selectedRoles' => ['cashier'],
+        ])->assertRedirect(route('users.index'));
+
+        $this->assertTrue($user->refresh()->is_sandbox);
     }
 }

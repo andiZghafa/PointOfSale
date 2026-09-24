@@ -137,6 +137,8 @@ class CrmCampaignController extends Controller
 
     public function shareTransaction(Transaction $transaction, Request $request)
     {
+        abort_if($transaction->is_sandbox, 422, 'Transaksi sandbox tidak dapat dibagikan ke pelanggan.');
+
         $campaign = $this->crmAutomationService->createInvoiceShareCampaignForTransaction($transaction, $request->user()->id);
 
         return redirect()

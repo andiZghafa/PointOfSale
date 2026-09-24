@@ -563,6 +563,7 @@ class PosApiController extends Controller
                     $request->user()->id,
                     lockForUpdate: true
                 );
+                $isSandbox = (bool) $activeShift->is_sandbox;
 
                 $carts = Cart::with('product')
                     ->where('cashier_id', $request->user()->id)
@@ -600,6 +601,7 @@ class PosApiController extends Controller
                 $transaction = Transaction::create([
                     'cashier_id' => $request->user()->id,
                     'cashier_shift_id' => $activeShift->id,
+                    'is_sandbox' => $isSandbox,
                     'warehouse_id' => $activeShift->warehouse_id,
                     'customer_id' => $validated['customer_id'] ?? null,
                     'invoice' => $invoice,
@@ -656,14 +658,16 @@ class PosApiController extends Controller
                     $lineShare = $subtotalAfterPromo > 0 ? $lineTotal / $subtotalAfterPromo : 0;
                     $allocatedManualDiscount = (int) round($appliedManualDiscount * $lineShare);
                     $netSellPrice = max(0, $lineTotal - $allocatedManualDiscount);
-                    $transaction->profits()->create([
-                        'transaction_id' => $transaction->id,
-                        'total' => $netSellPrice - $totalBuyPrice,
-                    ]);
+                    if (! $isSandbox) {
+                        $transaction->profits()->create([
+                            'transaction_id' => $transaction->id,
+                            'total' => $netSellPrice - $totalBuyPrice,
+                        ]);
+                    }
 
                     $product = Product::find($cart->product_id);
 
-                    if ($product->unlimited_stock) {
+                    if ($isSandbox || $product->unlimited_stock) {
                         continue;
                     }
 
@@ -693,9 +697,11 @@ class PosApiController extends Controller
 
                 Cart::where('cashier_id', $request->user()->id)->active()->delete();
 
-                $this->loyaltyService->finalizeTransaction($transaction, $customer, $checkoutPreview);
+                if (! $isSandbox) {
+                    $this->loyaltyService->finalizeTransaction($transaction, $customer, $checkoutPreview);
+                }
 
-                if ($isPayLater) {
+                if (! $isSandbox && $isPayLater) {
                     Receivable::create([
                         'customer_id' => $validated['customer_id'],
                         'transaction_id' => $transaction->id,
@@ -707,7 +713,9 @@ class PosApiController extends Controller
                     ]);
                 }
 
-                return $transaction->fresh(['customer', 'cashier:id,name', 'warehouse:id,code,name']);
+                return Transaction::withSandbox()
+                    ->with(['customer', 'cashier:id,name', 'warehouse:id,code,name'])
+                    ->findOrFail($transaction->id);
             });
         } catch (\Throwable $e) {
             if (str_contains($e->getMessage(), 'Keranjang kosong')) {
@@ -721,7 +729,7 @@ class PosApiController extends Controller
         }
 
         // Discount approval flow
-        if ($transaction->discount > 0 && $transaction->needsDiscountApproval()) {
+        if (! $transaction->is_sandbox && $transaction->discount > 0 && $transaction->needsDiscountApproval()) {
             $transaction->update([
                 'discount_approval_status' => 'pending',
                 'payment_status' => 'pending_approval',
@@ -742,7 +750,7 @@ class PosApiController extends Controller
         }
 
         // Payment gateway
-        if ($paymentGateway) {
+        if (! $transaction->is_sandbox && $paymentGateway) {
             try {
                 $paymentResponse = $paymentGatewayManager->createPayment($transaction, $paymentGateway, $paymentSetting);
                 $transaction->update([
@@ -767,7 +775,11 @@ class PosApiController extends Controller
      */
     public function transactions(Request $request): JsonResponse
     {
-        $query = Transaction::query()
+        $query = $request->user()->is_sandbox
+            ? Transaction::withSandbox()->where('is_sandbox', true)
+            : Transaction::query();
+
+        $query
             ->with(['cashier:id,name', 'warehouse:id,code,name', 'customer:id,name'])
             ->withSum('details as total_items', 'qty')
             ->orderByDesc('created_at');

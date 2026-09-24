@@ -26,7 +26,7 @@ class UserController extends Controller
         $users = User::query()
             ->with(['roles', 'warehouse:id,code,name'])
             ->when(request()->search, fn ($query) => $query->where('name', 'like', '%'.request()->search.'%'))
-            ->select('id', 'warehouse_id', 'name', 'avatar', 'email')
+            ->select('id', 'warehouse_id', 'name', 'avatar', 'email', 'is_sandbox')
             ->latest()
             ->paginate(7)
             ->withQueryString();
@@ -73,6 +73,7 @@ class UserController extends Controller
             'password' => bcrypt($request->password),
             'avatar' => $avatarPath,
             'warehouse_id' => $request->warehouse_id,
+            'is_sandbox' => $request->boolean('is_sandbox'),
         ]);
 
         $user->email_verified_at = $request->boolean('email_verified') ? now() : null;
@@ -152,6 +153,7 @@ class UserController extends Controller
             'email' => $request->email,
             'avatar' => $avatarPath,
             'warehouse_id' => $request->warehouse_id,
+            'is_sandbox' => $request->boolean('is_sandbox'),
         ]);
 
         $user->email_verified_at = $request->boolean('email_verified') ? ($user->email_verified_at ?? now()) : null;
@@ -217,6 +219,7 @@ class UserController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+            'is_sandbox' => (bool) $user->is_sandbox,
             'warehouse_id' => $user->warehouse_id,
             'avatar_changed' => $avatarChanged,
             'roles' => array_values($roles),

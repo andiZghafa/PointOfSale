@@ -153,7 +153,7 @@ class CashierShiftTest extends TestCase
             'stock' => 10,
         ]);
 
-        Transaction::create([
+        $cashTransaction = Transaction::create([
             'cashier_id' => $cashier->id,
             'cashier_shift_id' => $shift->id,
             'customer_id' => $customer->id,
@@ -165,9 +165,11 @@ class CashierShiftTest extends TestCase
             'grand_total' => 60000,
             'payment_method' => 'cash',
             'payment_status' => 'paid',
-        ])->details()->create([
+        ]);
+        $cashDetail = $cashTransaction->details()->create([
             'product_id' => $product->id,
-            'qty' => 1,
+            'qty' => 2,
+            'unit_price' => 30000,
             'price' => 60000,
         ]);
 
@@ -185,24 +187,35 @@ class CashierShiftTest extends TestCase
             'payment_status' => 'paid',
         ]);
 
-        SalesReturn::create([
+        $salesReturn = SalesReturn::create([
             'code' => 'SR-'.Str::upper(Str::random(6)),
-            'transaction_id' => Transaction::first()->id,
+            'transaction_id' => $cashTransaction->id,
             'customer_id' => $customer->id,
             'cashier_id' => $cashier->id,
             'cashier_shift_id' => $shift->id,
             'status' => 'completed',
             'return_type' => 'refund_cash',
-            'refund_amount' => 10000,
+            'refund_amount' => 30000,
             'credited_amount' => 0,
-            'total_return_amount' => 10000,
+            'total_return_amount' => 30000,
             'completed_at' => now(),
+        ]);
+        $salesReturn->items()->create([
+            'transaction_detail_id' => $cashDetail->id,
+            'product_id' => $product->id,
+            'qty_sold' => 2,
+            'qty_returned_before' => 0,
+            'qty_return' => 1,
+            'unit_price' => 30000,
+            'subtotal' => 30000,
+            'return_reason' => 'Barang dikembalikan',
+            'restock_to_inventory' => true,
         ]);
 
         $response = $this
             ->actingAs($cashier)
             ->post(route('cashier-shifts.close', $shift), [
-                'actual_cash' => 155000,
+                'actual_cash' => 135000,
                 'close_notes' => 'Cash count final',
             ]);
 
@@ -210,12 +223,12 @@ class CashierShiftTest extends TestCase
         $this->assertDatabaseHas('cashier_shifts', [
             'id' => $shift->id,
             'status' => CashierShift::STATUS_CLOSED,
-            'expected_cash' => 150000,
-            'actual_cash' => 155000,
+            'expected_cash' => 130000,
+            'actual_cash' => 135000,
             'cash_difference' => 5000,
             'cash_sales_total' => 60000,
             'non_cash_sales_total' => 50000,
-            'cash_refund_total' => 10000,
+            'cash_refund_total' => 30000,
         ]);
 
         $this->actingAs($cashier)
@@ -223,12 +236,18 @@ class CashierShiftTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dashboard/CashierShifts/Settlement')
                 ->where('settlement.shift.id', $shift->id)
-                ->where('settlement.totals.sales_total', 110000)
-                ->where('settlement.totals.refund_total', 10000)
-                ->where('settlement.totals.net_sales_total', 100000)
+                ->where('settlement.shift.cash_sales_total', 30000)
+                ->where('settlement.totals.gross_sales_total', 110000)
+                ->where('settlement.totals.sales_total', 80000)
+                ->where('settlement.totals.refund_total', 30000)
+                ->where('settlement.totals.net_sales_total', 80000)
                 ->where('settlement.totals.items_qty', 1)
                 ->has('settlement.payment_breakdown', 2)
+                ->where('settlement.payment_breakdown.0.method', 'cash')
+                ->where('settlement.payment_breakdown.0.total', 30000)
                 ->has('settlement.products', 1)
+                ->where('settlement.products.0.qty', 1)
+                ->where('settlement.products.0.total', 30000)
                 ->has('settlement.transactions', 2)
                 ->has('settlement.returns', 1));
     }

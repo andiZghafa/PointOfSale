@@ -65,6 +65,11 @@ function UserCard({
                         <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">
                             {user.name}
                         </h3>
+                        {user.is_sandbox && (
+                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                Sandbox
+                            </span>
+                        )}
                         <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1">
                             <IconMail size={14} />
                             {user.email}
@@ -347,6 +352,11 @@ export default function Index() {
                                                     <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                                                         {user.name}
                                                     </p>
+                                                    {user.is_sandbox && (
+                                                        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                                            Sandbox
+                                                        </span>
+                                                    )}
                                                     <p className="text-xs text-slate-500">
                                                         {user.email}
                                                     </p>

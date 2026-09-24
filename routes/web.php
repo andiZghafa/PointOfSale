@@ -31,6 +31,7 @@ use App\Http\Controllers\Apps\StockOpnameController;
 use App\Http\Controllers\Apps\StockTransferController;
 use App\Http\Controllers\Apps\SupplierController;
 use App\Http\Controllers\Apps\SupplierReturnController;
+use App\Http\Controllers\Apps\TransactionCleanupController;
 use App\Http\Controllers\Apps\TransactionController;
 use App\Http\Controllers\Apps\WarehouseController;
 use App\Http\Controllers\DashboardController;
@@ -211,6 +212,12 @@ Route::group(['prefix' => 'dashboard', 'middleware' => ['auth', 'verified']], fu
 
     // route transaction
     Route::get('/transactions', [TransactionController::class, 'index'])->middleware('permission:transactions-access')->name('transactions.index');
+    Route::get('/transactions-cleanup', [TransactionCleanupController::class, 'index'])
+        ->middleware('permission:transaction-cleanup-access')
+        ->name('transactions.cleanup');
+    Route::delete('/transactions-cleanup', [TransactionCleanupController::class, 'destroy'])
+        ->middleware(['permission:transaction-cleanup-access', 'step_up'])
+        ->name('transactions.cleanup.destroy');
 
     // route transaction searchProduct
     Route::post('/transactions/searchProduct', [TransactionController::class, 'searchProduct'])->middleware(['permission:transactions-access', 'active_shift'])->name('transactions.searchProduct');

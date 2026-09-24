@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -10,8 +11,14 @@ class Transaction extends Model
 {
     use HasFactory;
 
+    public const SANDBOX_SCOPE = 'exclude_sandbox';
+
     protected static function booted(): void
     {
+        static::addGlobalScope(self::SANDBOX_SCOPE, function (Builder $builder) {
+            $builder->where($builder->qualifyColumn('is_sandbox'), false);
+        });
+
         static::creating(function ($transaction) {
             $transaction->access_token = (string) Str::uuid();
         });
@@ -20,6 +27,7 @@ class Transaction extends Model
     protected $fillable = [
         'cashier_id',
         'cashier_shift_id',
+        'is_sandbox',
         'warehouse_id',
         'customer_id',
         'invoice',
@@ -52,6 +60,7 @@ class Transaction extends Model
     protected $casts = [
         'cashier_id' => 'integer',
         'cashier_shift_id' => 'integer',
+        'is_sandbox' => 'boolean',
         'customer_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -153,6 +162,18 @@ class Transaction extends Model
     public function discountApprovalLogs()
     {
         return $this->hasMany(DiscountApprovalLog::class);
+    }
+
+    public function scopeWithSandbox(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope(self::SANDBOX_SCOPE);
+    }
+
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        return $query
+            ->withoutGlobalScope(self::SANDBOX_SCOPE)
+            ->where($field ?? $this->getRouteKeyName(), $value);
     }
 
     public function needsDiscountApproval(): bool

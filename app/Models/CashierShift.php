@@ -35,6 +35,7 @@ class CashierShift extends Model
         'notes',
         'close_notes',
         'status',
+        'is_sandbox',
     ];
 
     protected $casts = [
@@ -54,6 +55,7 @@ class CashierShift extends Model
         'transactions_count' => 'integer',
         'sales_returns_count' => 'integer',
         'cash_difference' => 'integer',
+        'is_sandbox' => 'boolean',
     ];
 
     public function user()

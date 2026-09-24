@@ -7,6 +7,7 @@ use App\Http\Requests\CloseCashierShiftRequest;
 use App\Http\Requests\ConfirmPasswordForForceCloseRequest;
 use App\Http\Requests\StoreCashierShiftRequest;
 use App\Models\CashierShift;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\AuditLogService;
@@ -36,6 +37,7 @@ class CashierShiftController extends Controller
 
         $query = CashierShift::query()
             ->with(['user:id,name', 'openedBy:id,name', 'closedBy:id,name', 'warehouse:id,code,name'])
+            ->where('is_sandbox', (bool) $request->user()->is_sandbox)
             ->when($filters['cashier_id'], fn (Builder $builder, $cashierId) => $builder->where('user_id', $cashierId))
             ->when($filters['status'], fn (Builder $builder, $status) => $builder->where('status', $status))
             ->when($filters['opened_from'], fn (Builder $builder, $date) => $builder->whereDate('opened_at', '>=', $date))
@@ -49,7 +51,10 @@ class CashierShiftController extends Controller
 
         $activeShift = $this->cashierShiftService->getActiveShiftForUser($request->user()->id);
         $cashiers = $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close')
-            ? User::query()->orderBy('name')->get(['id', 'name'])
+            ? User::query()
+                ->where('is_sandbox', (bool) $request->user()->is_sandbox)
+                ->orderBy('name')
+                ->get(['id', 'name'])
             : collect([$request->user()->only(['id', 'name'])]);
 
         $assignedWarehouseId = ! $request->user()->isSuperAdmin()
@@ -97,40 +102,96 @@ class CashierShiftController extends Controller
         abort_if($cashierShift->isOpen(), 422, 'Settlement tersedia setelah shift kasir ditutup.');
 
         $transactions = $cashierShift->transactions()
+            ->withoutGlobalScope(Transaction::SANDBOX_SCOPE)
+            ->where('is_sandbox', (bool) $cashierShift->is_sandbox)
             ->with(['customer:id,name', 'details.product:id,title,sku'])
             ->oldest('created_at')
             ->get();
         $returns = $cashierShift->salesReturns()
+            ->where('is_sandbox', (bool) $cashierShift->is_sandbox)
             ->where('status', 'completed')
-            ->with('transaction:id,invoice')
+            ->with([
+                'transaction:id,invoice',
+                'items:id,sales_return_id,transaction_detail_id,product_id,qty_return,subtotal',
+            ])
             ->oldest('completed_at')
             ->get();
 
-        $paymentBreakdown = $transactions
-            ->groupBy(fn ($transaction) => $transaction->payment_method ?: 'cash')
+        $returnedAmountsByTransaction = $returns
+            ->groupBy('transaction_id')
+            ->map(fn ($items) => (int) $items->sum('total_return_amount'));
+        $returnedItemsByDetail = $returns
+            ->flatMap(fn ($return) => $return->items)
+            ->groupBy('transaction_detail_id')
+            ->map(fn ($items) => [
+                'qty' => (int) $items->sum('qty_return'),
+                'total' => (int) $items->sum('subtotal'),
+            ]);
+
+        $settlementTransactions = $transactions
+            ->map(function ($transaction) use ($returnedAmountsByTransaction, $returnedItemsByDetail) {
+                $items = $transaction->details
+                    ->map(function ($detail) use ($returnedItemsByDetail) {
+                        $returned = $returnedItemsByDetail->get($detail->id, ['qty' => 0, 'total' => 0]);
+                        $remainingQty = max(0, (int) $detail->qty - $returned['qty']);
+                        $remainingTotal = max(0, (int) $detail->price - $returned['total']);
+
+                        if ($remainingQty === 0) {
+                            return null;
+                        }
+
+                        return [
+                            'product_id' => $detail->product_id,
+                            'title' => $detail->product?->title ?: 'Produk dihapus',
+                            'sku' => $detail->product?->sku,
+                            'qty' => $remainingQty,
+                            'unit_price' => (int) ($detail->unit_price ?: ($detail->qty > 0 ? round($detail->price / $detail->qty) : 0)),
+                            'discount_total' => (int) $detail->discount_total,
+                            'total' => $remainingTotal,
+                        ];
+                    })
+                    ->filter()
+                    ->values();
+                $returnedTotal = (int) $returnedAmountsByTransaction->get($transaction->id, 0);
+
+                return [
+                    'transaction' => $transaction,
+                    'items' => $items,
+                    'net_total' => max(0, (int) $transaction->grand_total - $returnedTotal),
+                ];
+            })
+            ->filter(fn ($row) => $row['net_total'] > 0)
+            ->values();
+
+        $paymentBreakdown = $settlementTransactions
+            ->groupBy(fn ($row) => $row['transaction']->payment_method ?: 'cash')
             ->map(fn ($items, $method) => [
                 'method' => $method,
                 'transactions_count' => $items->count(),
-                'total' => (int) $items->sum('grand_total'),
-                'paid_total' => (int) $items->where('payment_status', 'paid')->sum('grand_total'),
-                'pending_total' => (int) $items->where('payment_status', '!=', 'paid')->sum('grand_total'),
+                'total' => (int) $items->sum('net_total'),
+                'paid_total' => (int) $items
+                    ->filter(fn ($row) => $row['transaction']->payment_status === 'paid')
+                    ->sum('net_total'),
+                'pending_total' => (int) $items
+                    ->filter(fn ($row) => $row['transaction']->payment_status !== 'paid')
+                    ->sum('net_total'),
             ])
             ->sortBy('method')
             ->values()
             ->all();
 
-        $productSummary = $transactions
-            ->flatMap(fn ($transaction) => $transaction->details)
-            ->groupBy(fn ($detail) => (string) ($detail->product_id ?: 'deleted'))
+        $productSummary = $settlementTransactions
+            ->flatMap(fn ($row) => $row['items'])
+            ->groupBy(fn ($item) => (string) ($item['product_id'] ?: 'deleted'))
             ->map(function ($items) {
                 $first = $items->first();
 
                 return [
-                    'product_id' => $first->product_id,
-                    'title' => $first->product?->title ?: 'Produk dihapus',
-                    'sku' => $first->product?->sku,
+                    'product_id' => $first['product_id'],
+                    'title' => $first['title'],
+                    'sku' => $first['sku'],
                     'qty' => (int) $items->sum('qty'),
-                    'total' => (int) $items->sum('price'),
+                    'total' => (int) $items->sum('total'),
                 ];
             })
             ->sortBy('title')
@@ -138,45 +199,52 @@ class CashierShiftController extends Controller
             ->all();
 
         $refundTotal = (int) $returns->sum('total_return_amount');
-        $salesTotal = (int) $transactions->sum('grand_total');
+        $grossSalesTotal = (int) $transactions->sum('grand_total');
+        $salesTotal = (int) $settlementTransactions->sum('net_total');
+        $paidSalesTotal = (int) $settlementTransactions
+            ->filter(fn ($row) => $row['transaction']->payment_status === 'paid')
+            ->sum('net_total');
+        $pendingSalesTotal = (int) $settlementTransactions
+            ->filter(fn ($row) => $row['transaction']->payment_status !== 'paid')
+            ->sum('net_total');
+        $settlementShift = $this->transformShift($cashierShift);
+        $settlementShift['transactions_count'] = $settlementTransactions->count();
+        $settlementShift['cash_sales_total'] = (int) $settlementTransactions
+            ->filter(fn ($row) => ($row['transaction']->payment_method ?: 'cash') === 'cash')
+            ->sum('net_total');
+        $settlementShift['non_cash_sales_total'] = $salesTotal - $settlementShift['cash_sales_total'];
 
         return Inertia::render('Dashboard/CashierShifts/Settlement', [
             'format' => $format,
             'settlement' => [
-                'shift' => $this->transformShift($cashierShift),
+                'shift' => $settlementShift,
                 'totals' => [
                     'sales_total' => $salesTotal,
-                    'paid_sales_total' => (int) $transactions->where('payment_status', 'paid')->sum('grand_total'),
-                    'pending_sales_total' => (int) $transactions->where('payment_status', '!=', 'paid')->sum('grand_total'),
+                    'gross_sales_total' => $grossSalesTotal,
+                    'paid_sales_total' => $paidSalesTotal,
+                    'pending_sales_total' => $pendingSalesTotal,
                     'discount_total' => (int) $transactions->sum('discount'),
                     'tax_total' => (int) $transactions->sum('tax_total'),
                     'shipping_total' => (int) $transactions->sum('shipping_cost'),
                     'refund_total' => $refundTotal,
-                    'net_sales_total' => $salesTotal - $refundTotal,
-                    'items_qty' => (int) $transactions->sum(fn ($transaction) => $transaction->details->sum('qty')),
+                    'net_sales_total' => $salesTotal,
+                    'items_qty' => (int) $settlementTransactions->sum(fn ($row) => $row['items']->sum('qty')),
                 ],
                 'payment_breakdown' => $paymentBreakdown,
                 'products' => $productSummary,
-                'transactions' => $transactions->map(fn ($transaction) => [
-                    'id' => $transaction->id,
-                    'invoice' => $transaction->invoice,
-                    'created_at' => optional($transaction->created_at)?->toISOString(),
-                    'customer' => $transaction->customer?->name ?: 'Umum',
-                    'payment_method' => $transaction->payment_method ?: 'cash',
-                    'payment_status' => $transaction->payment_status,
-                    'items_qty' => (int) $transaction->details->sum('qty'),
-                    'items' => $transaction->details->map(fn ($detail) => [
-                        'title' => $detail->product?->title ?: 'Produk dihapus',
-                        'sku' => $detail->product?->sku,
-                        'qty' => (int) $detail->qty,
-                        'unit_price' => (int) ($detail->unit_price ?: ($detail->qty > 0 ? round($detail->price / $detail->qty) : 0)),
-                        'discount_total' => (int) $detail->discount_total,
-                        'total' => (int) $detail->price,
-                    ])->values()->all(),
-                    'discount' => (int) $transaction->discount,
-                    'tax_total' => (int) $transaction->tax_total,
-                    'shipping_cost' => (int) $transaction->shipping_cost,
-                    'grand_total' => (int) $transaction->grand_total,
+                'transactions' => $settlementTransactions->map(fn ($row) => [
+                    'id' => $row['transaction']->id,
+                    'invoice' => $row['transaction']->invoice,
+                    'created_at' => optional($row['transaction']->created_at)?->toISOString(),
+                    'customer' => $row['transaction']->customer?->name ?: 'Umum',
+                    'payment_method' => $row['transaction']->payment_method ?: 'cash',
+                    'payment_status' => $row['transaction']->payment_status,
+                    'items_qty' => (int) $row['items']->sum('qty'),
+                    'items' => $row['items']->all(),
+                    'discount' => (int) $row['transaction']->discount,
+                    'tax_total' => (int) $row['transaction']->tax_total,
+                    'shipping_cost' => (int) $row['transaction']->shipping_cost,
+                    'grand_total' => (int) $row['net_total'],
                 ])->values()->all(),
                 'returns' => $returns->map(fn ($return) => [
                     'id' => $return->id,
@@ -305,6 +373,7 @@ class CashierShiftController extends Controller
         return [
             'id' => $shift->id,
             'status' => $shift->status,
+            'is_sandbox' => (bool) $shift->is_sandbox,
             'opened_at' => optional($shift->opened_at)?->toISOString(),
             'closed_at' => optional($shift->closed_at)?->toISOString(),
             'opening_cash' => (int) $shift->opening_cash,

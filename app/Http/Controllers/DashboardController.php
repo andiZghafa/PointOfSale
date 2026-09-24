@@ -7,10 +7,13 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Profit;
+use App\Models\SalesReturn;
+use App\Models\SalesReturnItem;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Services\CashierShiftService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -19,27 +22,40 @@ class DashboardController extends Controller
 {
     public function index(CashierShiftService $cashierShiftService)
     {
+        $netTransactionExpression = $this->netTransactionExpression();
+        $netTransactions = $this->netTransactionQuery();
         $totalCategories = Category::count();
         $totalProducts = Product::count();
-        $totalTransactions = Transaction::count();
+        $totalTransactions = (clone $netTransactions)
+            ->whereRaw("{$netTransactionExpression} > 0")
+            ->count('transactions.id');
         $totalCustomers = Customer::count();
-        $totalRevenue = Transaction::sum('grand_total');
-        $totalProfit = Profit::sum('total');
-        $averageOrder = Transaction::avg('grand_total') ?? 0;
-        $todayTransactions = Transaction::whereDate('created_at', Carbon::today())->count();
+        $totalRevenue = (int) (clone $netTransactions)->sum(DB::raw($netTransactionExpression));
+        $totalProfit = $this->netProfitQuery()->sum(DB::raw($this->netProfitExpression()));
+        $averageOrder = $totalTransactions > 0 ? $totalRevenue / $totalTransactions : 0;
+        $todayNetTransactions = (clone $netTransactions)
+            ->whereDate('transactions.created_at', Carbon::today());
+        $todayTransactions = (clone $todayNetTransactions)
+            ->whereRaw("{$netTransactionExpression} > 0")
+            ->count('transactions.id');
 
         // New: Today's Sales and Profit
-        $todaySales = Transaction::whereDate('created_at', Carbon::today())->sum('grand_total');
-        $todayProfit = Profit::whereDate('created_at', Carbon::today())->sum('total');
+        $todaySales = (int) (clone $todayNetTransactions)->sum(DB::raw($netTransactionExpression));
+        $todayProfit = (int) $this->netProfitQuery()
+            ->whereDate('profits.created_at', Carbon::today())
+            ->sum(DB::raw($this->netProfitExpression()));
 
         // New: Monthly Target (from settings)
         $monthlyTarget = Setting::where('key', 'monthly_sales_target')->first()?->value ?? 0;
-        $currentMonthSales = Transaction::whereMonth('created_at', Carbon::now()->month)
-            ->whereYear('created_at', Carbon::now()->year)
-            ->sum('grand_total');
+        $currentMonthSales = (int) (clone $netTransactions)
+            ->whereMonth('transactions.created_at', Carbon::now()->month)
+            ->whereYear('transactions.created_at', Carbon::now()->year)
+            ->sum(DB::raw($netTransactionExpression));
 
-        $revenueTrend = Transaction::selectRaw('DATE(created_at) as date, SUM(grand_total) as total')
+        $revenueTrend = (clone $netTransactions)
+            ->selectRaw("DATE(transactions.created_at) as date, SUM({$netTransactionExpression}) as total")
             ->groupBy('date')
+            ->havingRaw("SUM({$netTransactionExpression}) > 0")
             ->orderBy('date', 'desc')
             ->take(12)
             ->get()
@@ -53,9 +69,21 @@ class DashboardController extends Controller
             ->reverse()
             ->values();
 
-        $topProducts = TransactionDetail::select('product_id', DB::raw('SUM(qty) as qty'), DB::raw('SUM(price) as total'))
+        $returnedItems = $this->completedReturnItemsSubquery();
+        $remainingQtyExpression = 'CASE WHEN transaction_details.qty - COALESCE(completed_return_items.returned_qty, 0) > 0 '
+            .'THEN transaction_details.qty - COALESCE(completed_return_items.returned_qty, 0) ELSE 0 END';
+        $remainingItemTotalExpression = 'CASE WHEN transaction_details.price - COALESCE(completed_return_items.returned_total, 0) > 0 '
+            .'THEN transaction_details.price - COALESCE(completed_return_items.returned_total, 0) ELSE 0 END';
+
+        $topProducts = TransactionDetail::query()
+            ->leftJoinSub($returnedItems, 'completed_return_items', fn ($join) => $join->on('transaction_details.id', '=', 'completed_return_items.transaction_detail_id'))
+            ->select('transaction_details.product_id')
+            ->selectRaw("SUM({$remainingQtyExpression}) as qty")
+            ->selectRaw("SUM({$remainingItemTotalExpression}) as total")
+            ->whereHas('transaction')
             ->with('product:id,title,sku')
-            ->groupBy('product_id')
+            ->groupBy('transaction_details.product_id')
+            ->havingRaw("SUM({$remainingQtyExpression}) > 0")
             ->orderByDesc('qty')
             ->take(3)
             ->get()
@@ -83,9 +111,14 @@ class DashboardController extends Controller
 
         // New: Slow Moving Products (no sales in 30 days)
         $thirtyDaysAgo = Carbon::now()->subDays(30);
-        $recentlySoldProductIds = TransactionDetail::where('created_at', '>=', $thirtyDaysAgo)
-            ->distinct()
-            ->pluck('product_id');
+        $recentlySoldProductIds = TransactionDetail::query()
+            ->leftJoinSub($this->completedReturnItemsSubquery(), 'completed_return_items', fn ($join) => $join->on('transaction_details.id', '=', 'completed_return_items.transaction_detail_id'))
+            ->where('transaction_details.created_at', '>=', $thirtyDaysAgo)
+            ->whereHas('transaction')
+            ->select('transaction_details.product_id')
+            ->groupBy('transaction_details.product_id')
+            ->havingRaw("SUM({$remainingQtyExpression}) > 0")
+            ->pluck('transaction_details.product_id');
 
         $slowMovingProducts = Product::whereNotIn('id', $recentlySoldProductIds)
             ->where('stock', '>', 0)
@@ -99,8 +132,12 @@ class DashboardController extends Controller
                 ];
             });
 
-        $recentTransactions = Transaction::with('cashier:id,name', 'customer:id,name')
-            ->latest()
+        $recentTransactions = (clone $netTransactions)
+            ->select('transactions.*')
+            ->selectRaw("{$netTransactionExpression} as net_total")
+            ->whereRaw("{$netTransactionExpression} > 0")
+            ->with('cashier:id,name', 'customer:id,name')
+            ->latest('transactions.created_at')
             ->take(5)
             ->get()
             ->map(function ($transaction) {
@@ -109,14 +146,18 @@ class DashboardController extends Controller
                     'date' => Carbon::parse($transaction->created_at)->format('d M Y'),
                     'customer' => $transaction->customer?->name ?? '-',
                     'cashier' => $transaction->cashier?->name ?? '-',
-                    'total' => (int) $transaction->grand_total,
+                    'total' => (int) $transaction->net_total,
                 ];
             });
 
-        $topCustomers = Transaction::select('customer_id', DB::raw('COUNT(*) as orders'), DB::raw('SUM(grand_total) as total'))
+        $topCustomers = (clone $netTransactions)
+            ->select('transactions.customer_id')
+            ->selectRaw('COUNT(transactions.id) as orders')
+            ->selectRaw("SUM({$netTransactionExpression}) as total")
             ->with('customer:id,name')
-            ->whereNotNull('customer_id')
-            ->groupBy('customer_id')
+            ->whereNotNull('transactions.customer_id')
+            ->whereRaw("{$netTransactionExpression} > 0")
+            ->groupBy('transactions.customer_id')
             ->orderByDesc('total')
             ->take(5)
             ->get()
@@ -128,9 +169,11 @@ class DashboardController extends Controller
                 ];
             });
 
-        $topLocations = Transaction::join('customers', 'transactions.customer_id', '=', 'customers.id')
+        $topLocations = (clone $netTransactions)
+            ->join('customers', 'transactions.customer_id', '=', 'customers.id')
             ->select('customers.village_name', DB::raw('COUNT(*) as orders'))
             ->whereNotNull('customers.village_name')
+            ->whereRaw("{$netTransactionExpression} > 0")
             ->groupBy('customers.village_name')
             ->orderByDesc('orders')
             ->take(5)
@@ -144,12 +187,17 @@ class DashboardController extends Controller
 
         $activeShifts = CashierShift::query()
             ->with('user:id,name')
+            ->where('is_sandbox', false)
             ->open()
             ->latest('opened_at')
             ->take(5)
             ->get()
-            ->map(function (CashierShift $shift) use ($cashierShiftService) {
+            ->map(function (CashierShift $shift) use ($cashierShiftService, $netTransactionExpression) {
                 $summary = $cashierShiftService->calculateSummary($shift);
+                $summary['transactions_count'] = $this->netTransactionQuery()
+                    ->where('transactions.cashier_shift_id', $shift->id)
+                    ->whereRaw("{$netTransactionExpression} > 0")
+                    ->count('transactions.id');
 
                 return [
                     'id' => $shift->id,
@@ -188,5 +236,60 @@ class DashboardController extends Controller
             'topLocations' => $topLocations,
             'activeShifts' => $activeShifts,
         ]);
+    }
+
+    private function completedReturnsSubquery()
+    {
+        return SalesReturn::query()
+            ->select('transaction_id')
+            ->selectRaw('SUM(total_return_amount) as returned_total')
+            ->where('status', 'completed')
+            ->groupBy('transaction_id');
+    }
+
+    private function completedReturnItemsSubquery()
+    {
+        return SalesReturnItem::query()
+            ->join('sales_returns', 'sales_returns.id', '=', 'sales_return_items.sales_return_id')
+            ->select('sales_return_items.transaction_detail_id')
+            ->selectRaw('SUM(sales_return_items.qty_return) as returned_qty')
+            ->selectRaw('SUM(sales_return_items.subtotal) as returned_total')
+            ->where('sales_returns.status', 'completed')
+            ->groupBy('sales_return_items.transaction_detail_id');
+    }
+
+    private function netTransactionQuery(): Builder
+    {
+        return Transaction::query()
+            ->leftJoinSub(
+                $this->completedReturnsSubquery(),
+                'completed_returns',
+                fn ($join) => $join->on('transactions.id', '=', 'completed_returns.transaction_id')
+            );
+    }
+
+    private function netTransactionExpression(): string
+    {
+        return 'CASE WHEN transactions.grand_total - COALESCE(completed_returns.returned_total, 0) > 0 '
+            .'THEN transactions.grand_total - COALESCE(completed_returns.returned_total, 0) ELSE 0 END';
+    }
+
+    private function netProfitQuery()
+    {
+        return Profit::query()
+            ->join('transactions', 'transactions.id', '=', 'profits.transaction_id')
+            ->leftJoinSub(
+                $this->completedReturnsSubquery(),
+                'completed_returns',
+                fn ($join) => $join->on('transactions.id', '=', 'completed_returns.transaction_id')
+            )
+            ->where('transactions.is_sandbox', false);
+    }
+
+    private function netProfitExpression(): string
+    {
+        $netTransactionExpression = $this->netTransactionExpression();
+
+        return "CASE WHEN transactions.grand_total > 0 THEN profits.total * ({$netTransactionExpression}) / transactions.grand_total ELSE 0 END";
     }
 }

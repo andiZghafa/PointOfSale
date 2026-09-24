@@ -31,6 +31,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'avatar',
         'locale',
+        'is_sandbox',
     ];
 
     /**
@@ -52,6 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'is_sandbox' => 'boolean',
             'warehouse_id' => 'integer',
             'password' => 'hashed',
         ];
