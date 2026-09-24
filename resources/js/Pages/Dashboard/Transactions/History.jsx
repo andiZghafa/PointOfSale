@@ -34,6 +34,28 @@ const formatCurrency = (value = 0) =>
         minimumFractionDigits: 0,
     }).format(value);
 
+const formatDateTimeWib = (value) => {
+    if (!value) return "-";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "-";
+
+    return new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+        timeZoneName: "short",
+    })
+        .format(date)
+        .replace(/\./g, ":");
+};
+
 const ReturnApprovalBadge = ({ approval }) => {
     if (!approval) return null;
 
@@ -302,7 +324,9 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-400">
-                                                {transaction.created_at}
+                                                {formatDateTimeWib(
+                                                    transaction.created_at
+                                                )}
                                             </td>
                                             <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-400">
                                                 {transaction.cashier?.name ??
@@ -458,7 +482,9 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                 {transaction.invoice}
                                             </p>
                                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                                                {transaction.created_at}
+                                                {formatDateTimeWib(
+                                                    transaction.created_at
+                                                )}
                                             </p>
                                         </div>
                                         <div className="text-right space-y-2">
