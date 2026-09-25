@@ -111,6 +111,80 @@ class ProductOutletMappingTest extends TestCase
         ]);
     }
 
+    public function test_product_can_be_mapped_to_selected_outlets_when_created(): void
+    {
+        $category = Category::firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->post(route('products.store'), [
+                'barcode' => 'DIRECT-MAPPING-001',
+                'sku' => 'DIRECT-MAPPING-001',
+                'title' => 'Produk Mapping Langsung',
+                'description' => 'Produk untuk Cafe Cokelat',
+                'category_id' => $category->id,
+                'buy_price' => 5000,
+                'sell_price' => 10000,
+                'stock' => 8,
+                'outlet_ids' => [$this->cokelat->id],
+            ])
+            ->assertRedirect(route('products.index'));
+
+        $product = Product::where('sku', 'DIRECT-MAPPING-001')->firstOrFail();
+
+        $this->assertDatabaseHas('product_warehouse', [
+            'product_id' => $product->id,
+            'warehouse_id' => $this->jamu->id,
+            'stock' => 8,
+            'is_sellable' => false,
+        ]);
+        $this->assertDatabaseHas('product_warehouse', [
+            'product_id' => $product->id,
+            'warehouse_id' => $this->cokelat->id,
+            'stock' => 0,
+            'is_sellable' => true,
+        ]);
+    }
+
+    public function test_product_edit_page_contains_current_outlet_mapping(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('products.edit', $this->jamuProduct))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/Products/Edit')
+                ->has('warehouses', 2)
+                ->where('selectedOutletIds', [$this->jamu->id]));
+    }
+
+    public function test_product_outlet_mapping_can_be_changed_from_edit_form_without_changing_stock(): void
+    {
+        $this->actingAs($this->admin)
+            ->put(route('products.update', $this->jamuProduct), [
+                'barcode' => $this->jamuProduct->barcode,
+                'sku' => $this->jamuProduct->sku,
+                'title' => $this->jamuProduct->title,
+                'description' => $this->jamuProduct->description,
+                'category_id' => $this->jamuProduct->category_id,
+                'buy_price' => $this->jamuProduct->buy_price,
+                'sell_price' => $this->jamuProduct->sell_price,
+                'outlet_ids' => [$this->cokelat->id],
+            ])
+            ->assertRedirect(route('products.index'));
+
+        $this->assertDatabaseHas('product_warehouse', [
+            'product_id' => $this->jamuProduct->id,
+            'warehouse_id' => $this->jamu->id,
+            'stock' => 10,
+            'is_sellable' => false,
+        ]);
+        $this->assertDatabaseHas('product_warehouse', [
+            'product_id' => $this->jamuProduct->id,
+            'warehouse_id' => $this->cokelat->id,
+            'stock' => 12,
+            'is_sellable' => true,
+        ]);
+    }
+
     public function test_mapping_update_changes_sellable_status_without_changing_stock(): void
     {
         $this->actingAs($this->admin)

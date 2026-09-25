@@ -10,7 +10,9 @@ use App\Services\AuditLogService;
 use App\Services\StockMutationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class ProductController extends Controller
@@ -48,10 +50,15 @@ class ProductController extends Controller
     {
         // get categories
         $categories = Category::all();
+        $warehouses = Warehouse::active()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'type']);
+        $defaultWarehouseId = $warehouses->firstWhere('type', 'main')?->id
+            ?? $warehouses->first()?->id;
 
         // return inertia
         return Inertia::render('Dashboard/Products/Create', [
             'categories' => $categories,
+            'warehouses' => $warehouses,
+            'defaultOutletIds' => $defaultWarehouseId ? [$defaultWarehouseId] : [],
         ]);
     }
 
@@ -78,6 +85,12 @@ class ProductController extends Controller
             'unlimited_stock' => 'nullable|boolean',
             'min_stock' => 'nullable|integer|min:0',
             'max_stock' => 'nullable|integer|min:0',
+            'outlet_ids' => ['sometimes', 'array'],
+            'outlet_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('warehouses', 'id')->where('is_active', true),
+            ],
         ]);
 
         $imageName = '';
@@ -106,10 +119,13 @@ class ProductController extends Controller
         $warehouses = Warehouse::active()->orderBy('sort_order')->orderBy('code')->get();
         $mainWarehouseId = $warehouses->firstWhere('type', 'main')?->id
             ?? $warehouses->first()?->id;
+        $selectedOutletIds = $request->has('outlet_ids')
+            ? collect($request->input('outlet_ids', []))->map(fn ($id) => (int) $id)
+            : collect([$mainWarehouseId])->filter();
         $product->warehouses()->attach($warehouses->mapWithKeys(fn (Warehouse $warehouse) => [
             $warehouse->id => [
                 'stock' => $warehouse->id === $mainWarehouseId ? (int) ($request->stock ?: 0) : 0,
-                'is_sellable' => $warehouse->id === $mainWarehouseId,
+                'is_sellable' => $selectedOutletIds->contains($warehouse->id),
             ],
         ])->all());
 
@@ -136,10 +152,18 @@ class ProductController extends Controller
     {
         // get categories
         $categories = Category::all();
+        $warehouses = Warehouse::active()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'type']);
+        $selectedOutletIds = $product->warehouses()
+            ->wherePivot('is_sellable', true)
+            ->pluck('warehouses.id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
 
         return Inertia::render('Dashboard/Products/Edit', [
             'product' => $product,
             'categories' => $categories,
+            'warehouses' => $warehouses,
+            'selectedOutletIds' => $selectedOutletIds,
         ]);
     }
 
@@ -167,6 +191,12 @@ class ProductController extends Controller
             'min_stock' => 'nullable|integer|min:0',
             'max_stock' => 'nullable|integer|min:0',
             'unlimited_stock' => 'nullable|boolean',
+            'outlet_ids' => ['sometimes', 'array'],
+            'outlet_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('warehouses', 'id')->where('is_active', true),
+            ],
         ]);
 
         // check image update
@@ -192,6 +222,10 @@ class ProductController extends Controller
                 'unlimited_stock' => $request->boolean('unlimited_stock'),
             ]);
 
+            if ($request->has('outlet_ids')) {
+                $this->syncProductOutlets($product, $request->input('outlet_ids', []));
+            }
+
             $this->logProductUpdate($product, $before);
 
             return to_route('products.index');
@@ -208,6 +242,10 @@ class ProductController extends Controller
             'sell_price' => $request->sell_price,
             'unlimited_stock' => $request->boolean('unlimited_stock'),
         ]);
+
+        if ($request->has('outlet_ids')) {
+            $this->syncProductOutlets($product, $request->input('outlet_ids', []));
+        }
 
         $this->logProductUpdate($product, $before);
 
@@ -281,15 +319,55 @@ class ProductController extends Controller
 
     private function productAuditPayload(Product $product): array
     {
-        return $this->auditLogService->only($product->toArray(), [
-            'title',
-            'barcode',
-            'sku',
-            'buy_price',
-            'sell_price',
-            'stock',
-            'unlimited_stock',
-            'category_id',
-        ]);
+        return [
+            ...$this->auditLogService->only($product->toArray(), [
+                'title',
+                'barcode',
+                'sku',
+                'buy_price',
+                'sell_price',
+                'stock',
+                'unlimited_stock',
+                'category_id',
+            ]),
+            'outlet_ids' => $product->warehouses()
+                ->wherePivot('is_sellable', true)
+                ->orderBy('warehouses.id')
+                ->pluck('warehouses.id')
+                ->map(fn ($id) => (int) $id)
+                ->all(),
+        ];
+    }
+
+    private function syncProductOutlets(Product $product, array $outletIds): void
+    {
+        $selectedOutletIds = collect($outletIds)->map(fn ($id) => (int) $id)->unique()->values();
+        $activeWarehouseIds = Warehouse::active()->pluck('id');
+        $now = now();
+
+        DB::transaction(function () use ($product, $selectedOutletIds, $activeWarehouseIds, $now): void {
+            DB::table('product_warehouse')->insertOrIgnore(
+                $activeWarehouseIds->map(fn ($warehouseId) => [
+                    'product_id' => $product->id,
+                    'warehouse_id' => $warehouseId,
+                    'stock' => 0,
+                    'is_sellable' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])->all()
+            );
+
+            DB::table('product_warehouse')
+                ->where('product_id', $product->id)
+                ->whereIn('warehouse_id', $activeWarehouseIds)
+                ->update(['is_sellable' => false, 'updated_at' => $now]);
+
+            if ($selectedOutletIds->isNotEmpty()) {
+                DB::table('product_warehouse')
+                    ->where('product_id', $product->id)
+                    ->whereIn('warehouse_id', $selectedOutletIds)
+                    ->update(['is_sellable' => true, 'updated_at' => $now]);
+            }
+        });
     }
 }

@@ -4,6 +4,7 @@ import { Head, useForm, usePage, Link } from "@inertiajs/react";
 import Input from "@/Components/Dashboard/Input";
 import Textarea from "@/Components/Dashboard/TextArea";
 import InputSelect from "@/Components/Dashboard/InputSelect";
+import OutletSelector from "@/Components/Products/OutletSelector";
 import toast from "react-hot-toast";
 import {
     IconPackage,
@@ -13,7 +14,12 @@ import {
     IconCurrencyDollar,
 } from "@tabler/icons-react";
 
-export default function Edit({ categories, product }) {
+export default function Edit({
+    categories,
+    product,
+    warehouses = [],
+    selectedOutletIds = [],
+}) {
     const { errors } = usePage().props;
 
     const { data, setData, post, processing } = useForm({
@@ -25,6 +31,7 @@ export default function Edit({ categories, product }) {
         buy_price: product.buy_price,
         sell_price: product.sell_price,
         unlimited_stock: Boolean(product.unlimited_stock),
+        outlet_ids: selectedOutletIds,
         _method: "PUT",
     });
 
@@ -228,6 +235,13 @@ export default function Edit({ categories, product }) {
                                 </div>
                             )}
                         </div>
+
+                        <OutletSelector
+                            warehouses={warehouses}
+                            selectedIds={data.outlet_ids}
+                            onChange={(ids) => setData("outlet_ids", ids)}
+                            error={errors.outlet_ids}
+                        />
 
                         <div className="flex justify-end gap-3">
                             <Link
