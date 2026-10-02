@@ -1,7 +1,13 @@
 import React, { useEffect, useRef } from "react";
 import { Head, router } from "@inertiajs/react";
 import { IconPrinter } from "@tabler/icons-react";
+import toast from "react-hot-toast";
 import { HoldReceipt } from "@/Components/Receipt/ThermalReceipt";
+import {
+    buildHoldReceipt,
+    isNativePrinterAvailable,
+    printNativeText,
+} from "@/lib/nativePrinter";
 
 export default function HoldPrint({ hold, autoPrint = true }) {
     const printStarted = useRef(false);
@@ -16,6 +22,20 @@ export default function HoldPrint({ hold, autoPrint = true }) {
             redirected = true;
             router.visit(route("transactions.index"), { replace: true });
         };
+
+        if (isNativePrinterAvailable()) {
+            printNativeText(buildHoldReceipt(hold, 32))
+                .catch((error) => {
+                    toast.error(
+                        error?.message ||
+                            "Cetak Bluetooth gagal. Periksa printer default."
+                    );
+                })
+                .finally(returnToCashier);
+
+            return undefined;
+        }
+
         const timer = window.setTimeout(() => window.print(), 250);
 
         window.addEventListener("afterprint", returnToCashier, { once: true });
@@ -24,7 +44,7 @@ export default function HoldPrint({ hold, autoPrint = true }) {
             window.clearTimeout(timer);
             window.removeEventListener("afterprint", returnToCashier);
         };
-    }, [autoPrint]);
+    }, [autoPrint, hold]);
 
     return (
         <>

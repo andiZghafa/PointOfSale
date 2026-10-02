@@ -1,0 +1,176 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+const EscPosPrinter = registerPlugin("EscPosPrinter");
+
+export const isNativePrinterAvailable = () =>
+    Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+
+export const listPairedPrinters = () => EscPosPrinter.listPaired();
+export const selectNativePrinter = (address) =>
+    EscPosPrinter.selectPrinter({ address });
+export const testNativePrinter = () => EscPosPrinter.testPrint();
+export const printNativeText = (text, options = {}) =>
+    EscPosPrinter.printText({ text, cut: true, copies: 1, ...options });
+
+const clean = (value) =>
+    String(value ?? "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\x20-\x7E\n]/g, "");
+
+const money = (value) => `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
+const line = (width, character = "-") => character.repeat(width);
+const center = (value, width) => {
+    const text = clean(value).slice(0, width);
+    return `${" ".repeat(Math.max(0, Math.floor((width - text.length) / 2)))}${text}`;
+};
+const columns = (left, right, width) => {
+    const a = clean(left);
+    const b = clean(right).slice(0, Math.max(1, width - 2));
+    const leftWidth = Math.max(1, width - b.length - 1);
+    return `${a.slice(0, leftWidth).padEnd(leftWidth)} ${b.slice(0, width)}`;
+};
+const wrap = (value, width) => {
+    const words = clean(value).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [""];
+    const rows = [];
+    let current = "";
+    words.forEach((word) => {
+        while (word.length > width) {
+            if (current) {
+                rows.push(current);
+                current = "";
+            }
+            rows.push(word.slice(0, width));
+            word = word.slice(width);
+        }
+        const candidate = current ? `${current} ${word}` : word;
+        if (candidate.length > width) {
+            rows.push(current);
+            current = word;
+        } else {
+            current = candidate;
+        }
+    });
+    if (current) rows.push(current);
+    return rows;
+};
+const dateTime = (value) =>
+    new Date(value).toLocaleString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+
+export function buildTransactionReceipt(transaction, store = {}, width = 48) {
+    const items = transaction?.details || [];
+    const promoDiscount = items.reduce(
+        (sum, item) => sum + Number(item.discount_total || 0),
+        0
+    );
+    const loyaltyDiscount = Number(transaction?.loyalty_discount_total || 0);
+    const voucherDiscount = Number(transaction?.customer_voucher_discount || 0);
+    const shipping = Number(transaction?.shipping_cost || 0);
+    const tax = Number(transaction?.tax_total || 0);
+    const manualDiscount = Number(transaction?.discount || 0);
+    const total = Number(transaction?.grand_total || 0);
+    const subtotal =
+        total + manualDiscount - shipping - tax + promoDiscount + loyaltyDiscount + voucherDiscount;
+    const paymentMethod = String(transaction?.payment_method || "cash").toUpperCase();
+    const paid = paymentMethod === "CASH" ? Number(transaction?.cash || 0) : total;
+    const rows = [
+        center(store.name || "IDM POINT OF SALE", width),
+        ...wrap(store.address || "", width).map((row) => center(row, width)),
+    ];
+    if (store.phone) rows.push(center(`Telp: ${store.phone}`, width));
+    rows.push(
+        line(width, "="),
+        columns("No", transaction?.invoice || "-", width),
+        columns("Tgl", dateTime(transaction?.created_at), width),
+        columns("Kasir", transaction?.cashier?.name || "-", width),
+        columns("Pelanggan", transaction?.customer?.name || "Umum", width),
+        line(width, "=")
+    );
+
+    items.forEach((item) => {
+        const qty = Number(item.qty || 1);
+        const itemTotal = Number(item.price || 0);
+        const unitPrice = Number(item.unit_price || 0) || itemTotal / qty;
+        rows.push(...wrap(item.product?.title || item.product_name || "Produk", width));
+        rows.push(columns(`${qty}x @ ${money(unitPrice)}`, money(itemTotal), width));
+    });
+
+    rows.push(line(width));
+    rows.push(columns("Subtotal", money(subtotal), width));
+    if (promoDiscount > 0) rows.push(columns("Promo", `-${money(promoDiscount)}`, width));
+    if (manualDiscount > 0) rows.push(columns("Diskon", `-${money(manualDiscount)}`, width));
+    if (voucherDiscount > 0) rows.push(columns("Voucher", `-${money(voucherDiscount)}`, width));
+    if (loyaltyDiscount > 0) rows.push(columns("Redeem Poin", `-${money(loyaltyDiscount)}`, width));
+    if (tax > 0) rows.push(columns(`PPN ${Number(transaction?.tax_rate || 0)}%`, money(tax), width));
+    rows.push(columns("TOTAL", money(total), width));
+    rows.push(line(width));
+    rows.push(columns(`Bayar (${paymentMethod === "CASH" ? "TUNAI" : paymentMethod})`, money(paid), width));
+    if (Number(transaction?.change || 0) > 0) {
+        rows.push(columns("Kembali", money(transaction.change), width));
+    }
+    if (transaction?.remarks) {
+        rows.push(line(width), ...wrap(`Transaksi TWC: ${transaction.remarks}`, width));
+    }
+    rows.push(
+        line(width, "="),
+        center("Terima kasih", width),
+        center("Barang yang sudah dibeli", width),
+        center("tidak dapat ditukar/dikembalikan", width),
+        center(`#${transaction?.invoice || ""}`, width)
+    );
+    return `${rows.filter((row) => row !== "").join("\n")}\n`;
+}
+
+export function buildKitchenReceipt(transaction, width = 32) {
+    const items = (transaction?.details || [])
+        .map((item) => ({
+            ...item,
+            printQty:
+                item.kitchen_print_qty === null || item.kitchen_print_qty === undefined
+                    ? Number(item.qty || 0)
+                    : Number(item.kitchen_print_qty || 0),
+        }))
+        .filter((item) => item.printQty > 0);
+    const rows = [
+        center("STRUK DAPUR", width),
+        line(width),
+        columns("ID", transaction?.invoice || "-", width),
+        columns("Tanggal", dateTime(transaction?.created_at), width),
+        columns("Kasir", transaction?.cashier?.name || "-", width),
+        line(width),
+    ];
+    items.forEach((item) => {
+        rows.push(...wrap(item.product?.title || item.product_name || "Produk", width));
+        rows.push(`Jumlah: ${item.printQty}`);
+    });
+    if (transaction?.remarks) {
+        rows.push(line(width), ...wrap(`Transaksi TWC: ${transaction.remarks}`, width));
+    }
+    rows.push(line(width));
+    return { text: `${rows.join("\n")}\n`, hasItems: items.length > 0 };
+}
+
+export function buildHoldReceipt(hold, width = 32) {
+    const rows = [
+        center("OPEN BILL", width),
+        line(width),
+        columns("Open Bill", hold?.label || "-", width),
+        columns("Tanggal", dateTime(hold?.held_at), width),
+        columns("Kasir", hold?.cashier?.name || "-", width),
+        line(width),
+    ];
+    (hold?.items || []).forEach((item) => {
+        rows.push(...wrap(item.product?.title || "Produk", width));
+        rows.push(`Jumlah: ${Number(item.qty || 1)}`);
+    });
+    rows.push(line(width));
+    return `${rows.join("\n")}\n`;
+}

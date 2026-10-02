@@ -1,10 +1,20 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/Layouts/DashboardLayout";
 import { Head, useForm } from "@inertiajs/react";
 import toast from "react-hot-toast";
-import { IconPrinter } from "@tabler/icons-react";
+import { IconBluetooth, IconPrinter, IconRefresh } from "@tabler/icons-react";
+import {
+    isNativePrinterAvailable,
+    listPairedPrinters,
+    selectNativePrinter,
+    testNativePrinter,
+} from "@/lib/nativePrinter";
 
 export default function Printer({ settings }) {
+    const nativeAvailable = isNativePrinterAvailable();
+    const [nativePrinters, setNativePrinters] = useState([]);
+    const [selectedAddress, setSelectedAddress] = useState("");
+    const [nativeLoading, setNativeLoading] = useState(false);
     const { data, setData, post, processing, errors } = useForm({
         printer_auto_print: settings.printer_auto_print || false,
         printer_paper_size: settings.printer_paper_size || "80mm",
@@ -19,6 +29,51 @@ export default function Printer({ settings }) {
         });
     };
 
+    const refreshNativePrinters = useCallback(async () => {
+        if (!nativeAvailable) return;
+        setNativeLoading(true);
+        try {
+            const result = await listPairedPrinters();
+            setNativePrinters(result.printers || []);
+            setSelectedAddress(result.selectedAddress || "");
+        } catch (error) {
+            toast.error(error?.message || "Tidak dapat membaca printer Bluetooth");
+        } finally {
+            setNativeLoading(false);
+        }
+    }, [nativeAvailable]);
+
+    useEffect(() => {
+        refreshNativePrinters();
+    }, [refreshNativePrinters]);
+
+    const chooseNativePrinter = async (address) => {
+        setSelectedAddress(address);
+        if (!address) return;
+        setNativeLoading(true);
+        try {
+            await selectNativePrinter(address);
+            toast.success("Printer default tablet disimpan");
+        } catch (error) {
+            toast.error(error?.message || "Printer gagal dipilih");
+            await refreshNativePrinters();
+        } finally {
+            setNativeLoading(false);
+        }
+    };
+
+    const handleTestPrint = async () => {
+        setNativeLoading(true);
+        try {
+            await testNativePrinter();
+            toast.success("Tes cetak berhasil dikirim");
+        } catch (error) {
+            toast.error(error?.message || "Tes cetak gagal");
+        } finally {
+            setNativeLoading(false);
+        }
+    };
+
     return (
         <>
             <Head title="Pengaturan Printer" />
@@ -30,6 +85,50 @@ export default function Printer({ settings }) {
                     </h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Atur printer thermal untuk cetak struk otomatis</p>
                 </div>
+
+                {nativeAvailable && (
+                    <section className="max-w-lg space-y-4 rounded-2xl border border-primary-200 bg-white p-6 dark:border-primary-900 dark:bg-slate-900">
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <h2 className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
+                                    <IconBluetooth size={20} className="text-primary-500" />
+                                    Printer Bluetooth Tablet
+                                </h2>
+                                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                    Pasangkan printer dari pengaturan Bluetooth Android, lalu pilih sebagai printer default.
+                                </p>
+                            </div>
+                            <button type="button" onClick={refreshNativePrinters} disabled={nativeLoading}
+                                className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
+                                <IconRefresh size={18} className={nativeLoading ? "animate-spin" : ""} />
+                            </button>
+                        </div>
+
+                        <select value={selectedAddress} onChange={(event) => chooseNativePrinter(event.target.value)}
+                            disabled={nativeLoading}
+                            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm dark:border-slate-700 dark:bg-slate-800">
+                            <option value="">Pilih printer yang sudah dipasangkan</option>
+                            {nativePrinters.map((printer) => (
+                                <option key={printer.address} value={printer.address}>
+                                    {printer.name} ({printer.address})
+                                </option>
+                            ))}
+                        </select>
+
+                        {nativePrinters.length === 0 && !nativeLoading && (
+                            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                                Belum ada perangkat terpasang. Pair BP-LITE80D melalui Settings &gt; Bluetooth Android, kemudian tekan refresh.
+                            </p>
+                        )}
+
+                        <button type="button" onClick={handleTestPrint}
+                            disabled={nativeLoading || !selectedAddress}
+                            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">
+                            <IconPrinter size={18} />
+                            Tes Cetak dan Cutter
+                        </button>
+                    </section>
+                )}
 
                 <form onSubmit={submit} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6 max-w-lg">
                     <div>
@@ -48,7 +147,11 @@ export default function Printer({ settings }) {
                     </label>
 
                     <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <p className="text-sm text-slate-500 mb-3">Printer thermal terhubung via WebUSB (Chrome/Edge)</p>
+                        <p className="text-sm text-slate-500 mb-3">
+                            {nativeAvailable
+                                ? "APK memakai printer Bluetooth default tablet. Pengaturan ini dipakai untuk format struk."
+                                : "Browser memakai dialog cetak bawaan. Gunakan APK IDM POS untuk Bluetooth langsung tanpa aplikasi tambahan."}
+                        </p>
                         <button type="submit" disabled={processing}
                             className="px-5 py-2.5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-medium transition-colors disabled:opacity-50">
                             {processing ? "Menyimpan..." : "Simpan Pengaturan"}

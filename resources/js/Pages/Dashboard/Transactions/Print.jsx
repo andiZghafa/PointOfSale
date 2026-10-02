@@ -1,9 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import { IconArrowLeft, IconPrinter, IconReceipt } from "@tabler/icons-react";
+import toast from "react-hot-toast";
 import ThermalReceipt, {
     KitchenReceipt,
 } from "@/Components/Receipt/ThermalReceipt";
+import {
+    buildKitchenReceipt,
+    buildTransactionReceipt,
+    isNativePrinterAvailable,
+    printNativeText,
+} from "@/lib/nativePrinter";
 
 const hasKitchenItems = (transaction) =>
     (transaction?.details || []).some((item) => {
@@ -44,18 +51,29 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
     const { storeProfile } = usePage().props;
     const printStarted = useRef(false);
     const printKitchen = hasKitchenItems(transaction);
+    const nativePrinter = isNativePrinterAvailable();
     const [printPhase, setPrintPhase] = useState("transaction");
+    const [printError, setPrintError] = useState("");
     const printPhaseRef = useRef("transaction");
     const sequenceActiveRef = useRef(false);
     const returnToCashierRef = useRef(false);
     const printTimerRef = useRef(null);
-    const store = {
-        name: storeProfile?.name || "Toko Anda",
-        address: storeProfile?.address || "",
-        phone: storeProfile?.phone || "",
-        email: storeProfile?.email || "",
-        website: storeProfile?.website || "",
-    };
+    const store = useMemo(
+        () => ({
+            name: storeProfile?.name || "Toko Anda",
+            address: storeProfile?.address || "",
+            phone: storeProfile?.phone || "",
+            email: storeProfile?.email || "",
+            website: storeProfile?.website || "",
+        }),
+        [
+            storeProfile?.name,
+            storeProfile?.address,
+            storeProfile?.phone,
+            storeProfile?.email,
+            storeProfile?.website,
+        ]
+    );
 
     const printCurrentPhase = useCallback((phase) => {
         printPhaseRef.current = phase;
@@ -70,9 +88,47 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
 
             sequenceActiveRef.current = true;
             returnToCashierRef.current = returnToCashier;
+            setPrintError("");
+
+            if (nativePrinter) {
+                const runNativePrint = async () => {
+                    try {
+                        printPhaseRef.current = "transaction";
+                        setPrintPhase("transaction");
+                        await printNativeText(
+                            buildTransactionReceipt(transaction, store, 48)
+                        );
+
+                        const kitchen = buildKitchenReceipt(transaction, 32);
+                        if (kitchen.hasItems) {
+                            printPhaseRef.current = "kitchen";
+                            setPrintPhase("kitchen");
+                            await printNativeText(kitchen.text);
+                        }
+
+                        if (returnToCashierRef.current) {
+                            router.visit(route("transactions.index"), { replace: true });
+                        } else {
+                            toast.success("Struk berhasil dicetak");
+                        }
+                    } catch (error) {
+                        const message =
+                            error?.message ||
+                            "Cetak Bluetooth gagal. Periksa printer default.";
+                        setPrintError(message);
+                        toast.error(message);
+                    } finally {
+                        sequenceActiveRef.current = false;
+                    }
+                };
+
+                runNativePrint();
+                return;
+            }
+
             printCurrentPhase("transaction");
         },
-        [printCurrentPhase]
+        [nativePrinter, printCurrentPhase, store, transaction]
     );
 
     useEffect(() => {
@@ -143,12 +199,29 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                                 : "Mencetak struk transaksi"}
                         </h1>
                         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                            {printPhase === "kitchen"
+                            {nativePrinter
+                                ? "Struk dikirim langsung ke printer Bluetooth tanpa preview."
+                                : printPhase === "kitchen"
                                 ? "Dialog cetak kedua berisi tambahan item untuk dapur."
                                 : printKitchen
                                 ? "Setelah dialog ini selesai, dialog struk dapur akan muncul otomatis."
                                 : "Tidak ada item baru untuk dapur, jadi hanya struk transaksi yang dicetak."}
                         </p>
+                        {nativePrinter && printError && (
+                            <div className="mt-5 space-y-3">
+                                <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
+                                    {printError}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => startPrintSequence(true)}
+                                    className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-600"
+                                >
+                                    <IconPrinter size={18} />
+                                    Coba Cetak Lagi
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div className="mx-auto max-w-4xl space-y-6">
