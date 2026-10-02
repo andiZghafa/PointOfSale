@@ -15,13 +15,16 @@ import {
     IconWallet,
     IconArrowsMaximize,
     IconArrowsMinimize,
+    IconPrinter,
 } from "@tabler/icons-react";
 import Notification from "@/Components/Dashboard/Notification";
+import { isNativePrinterAvailable } from "@/lib/nativePrinter";
 
 export default function POSLayout({ children }) {
     const { auth, storeProfile, activeCashierShift, appVersion } = usePage().props;
     const canOpenDashboard =
         auth?.super || Boolean(auth?.permissions?.["sales-returns-complete"]);
+    const nativePrinter = isNativePrinterAvailable();
     const { darkMode, themeSwitcher } = useTheme();
     const [currentTime, setCurrentTime] = useState(new Date());
     const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -137,6 +140,15 @@ export default function POSLayout({ children }) {
                             <IconHistory size={18} />
                             <span>Riwayat</span>
                         </Link>
+                        {nativePrinter && (
+                            <Link
+                                href={route("settings.printer")}
+                                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
+                            >
+                                <IconPrinter size={18} />
+                                <span>Printer</span>
+                            </Link>
+                        )}
                         {canOpenDashboard && (
                             <Link
                                 href={route("dashboard")}
@@ -257,6 +269,15 @@ export default function POSLayout({ children }) {
                                     Riwayat Transaksi
                                 </span>
                             </Link>
+                            {nativePrinter && (
+                                <Link
+                                    href={route("settings.printer")}
+                                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                                >
+                                    <IconPrinter size={20} />
+                                    <span className="font-medium">Pengaturan Printer</span>
+                                </Link>
+                            )}
                             {canOpenDashboard && (
                                 <Link
                                     href={route("dashboard")}

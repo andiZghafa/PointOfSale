@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/Layouts/DashboardLayout";
-import { Head, useForm } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import toast from "react-hot-toast";
-import { IconBluetooth, IconPrinter, IconRefresh } from "@tabler/icons-react";
+import { IconArrowLeft, IconBluetooth, IconPrinter, IconRefresh } from "@tabler/icons-react";
 import {
     isNativePrinterAvailable,
     listPairedPrinters,
@@ -79,6 +79,15 @@ export default function Printer({ settings }) {
             <Head title="Pengaturan Printer" />
             <div className="space-y-6">
                 <div>
+                    {nativeAvailable && (
+                        <Link
+                            href={route("transactions.index")}
+                            className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-primary-600"
+                        >
+                            <IconArrowLeft size={18} />
+                            Kembali ke POS
+                        </Link>
+                    )}
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <IconPrinter size={28} className="text-primary-500" />
                         Pengaturan Printer

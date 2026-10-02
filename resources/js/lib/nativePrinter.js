@@ -2,15 +2,36 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 
 const EscPosPrinter = registerPlugin("EscPosPrinter");
 
+const withNativeTimeout = async (operation, timeoutMs = 18000) => {
+    let timer;
+    try {
+        return await Promise.race([
+            operation,
+            new Promise((_, reject) => {
+                timer = window.setTimeout(
+                    () => reject(new Error("Printer tidak merespons. Periksa Bluetooth dan nyalakan ulang printer.")),
+                    timeoutMs
+                );
+            }),
+        ]);
+    } finally {
+        window.clearTimeout(timer);
+    }
+};
+
 export const isNativePrinterAvailable = () =>
     Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
-export const listPairedPrinters = () => EscPosPrinter.listPaired();
+export const listPairedPrinters = () =>
+    withNativeTimeout(EscPosPrinter.listPaired(), 8000);
 export const selectNativePrinter = (address) =>
-    EscPosPrinter.selectPrinter({ address });
-export const testNativePrinter = () => EscPosPrinter.testPrint();
+    withNativeTimeout(EscPosPrinter.selectPrinter({ address }), 8000);
+export const testNativePrinter = () =>
+    withNativeTimeout(EscPosPrinter.testPrint());
 export const printNativeText = (text, options = {}) =>
-    EscPosPrinter.printText({ text, cut: true, copies: 1, ...options });
+    withNativeTimeout(
+        EscPosPrinter.printText({ text, cut: true, copies: 1, ...options })
+    );
 
 const clean = (value) =>
     String(value ?? "")

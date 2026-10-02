@@ -19,6 +19,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.OutputStream;
+import java.net.SocketTimeoutException;
 import java.nio.charset.Charset;
 import java.util.Set;
 import java.util.UUID;
@@ -34,7 +35,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
     permissions = {
         @Permission(
             alias = "bluetooth",
-            strings = { Manifest.permission.BLUETOOTH_CONNECT }
+            strings = {
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_SCAN
+            }
         )
     }
 )
@@ -119,6 +123,51 @@ public class EscPosPrinterPlugin extends Plugin {
         String address = bestMatch.getAddress();
         preferences().edit().putString(PREF_ADDRESS, address).apply();
         return address;
+    }
+
+    private BluetoothSocket connectWithTimeout(
+        BluetoothDevice device,
+        boolean insecure,
+        int timeoutSeconds
+    ) throws Exception {
+        BluetoothSocket socket = insecure
+            ? device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
+            : device.createRfcommSocketToServiceRecord(SPP_UUID);
+        AtomicBoolean connectionFinished = new AtomicBoolean(false);
+        AtomicBoolean connectionTimedOut = new AtomicBoolean(false);
+        ScheduledFuture<?> timeoutTask = connectionWatchdog.schedule(() -> {
+            if (connectionFinished.compareAndSet(false, true)) {
+                connectionTimedOut.set(true);
+                try {
+                    socket.close();
+                } catch (Exception ignored) {
+                    // Closing the socket interrupts a blocked connect call.
+                }
+            }
+        }, timeoutSeconds, TimeUnit.SECONDS);
+
+        try {
+            socket.connect();
+            if (connectionTimedOut.get()) {
+                throw new SocketTimeoutException("Bluetooth connection timed out");
+            }
+            connectionFinished.set(true);
+            return socket;
+        } catch (Exception error) {
+            try {
+                socket.close();
+            } catch (Exception ignored) {
+                // Socket may already be closed by the timeout watchdog.
+            }
+
+            if (connectionTimedOut.get()) {
+                throw new SocketTimeoutException("Bluetooth connection timed out");
+            }
+            throw error;
+        } finally {
+            connectionFinished.set(true);
+            timeoutTask.cancel(false);
+        }
     }
 
     private boolean needsRuntimePermission() {
@@ -240,9 +289,6 @@ public class EscPosPrinterPlugin extends Plugin {
 
         printQueue.execute(() -> {
             BluetoothSocket socket = null;
-            ScheduledFuture<?> timeoutTask = null;
-            AtomicBoolean connectionFinished = new AtomicBoolean(false);
-            AtomicBoolean connectionTimedOut = new AtomicBoolean(false);
             try {
                 BluetoothAdapter bluetoothAdapter = adapter();
                 if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
@@ -261,21 +307,13 @@ public class EscPosPrinterPlugin extends Plugin {
 
                 BluetoothDevice device = bluetoothAdapter.getRemoteDevice(address);
                 bluetoothAdapter.cancelDiscovery();
-                socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
-                BluetoothSocket pendingSocket = socket;
-                timeoutTask = connectionWatchdog.schedule(() -> {
-                    if (connectionFinished.compareAndSet(false, true)) {
-                        connectionTimedOut.set(true);
-                        try {
-                            pendingSocket.close();
-                        } catch (Exception ignored) {
-                            // Closing the socket interrupts a blocked connect call.
-                        }
-                    }
-                }, 12, TimeUnit.SECONDS);
-                socket.connect();
-                connectionFinished.set(true);
-                timeoutTask.cancel(false);
+                try {
+                    // Most low-cost ESC/POS printers expose an insecure SPP channel.
+                    socket = connectWithTimeout(device, true, 8);
+                } catch (Exception insecureError) {
+                    // Some models only accept an authenticated RFCOMM channel.
+                    socket = connectWithTimeout(device, false, 8);
+                }
 
                 OutputStream output = socket.getOutputStream();
                 Charset charset = Charset.forName("CP437");
@@ -296,19 +334,15 @@ public class EscPosPrinterPlugin extends Plugin {
             } catch (SecurityException error) {
                 call.reject("Izin Bluetooth ditolak.", error);
             } catch (Exception error) {
-                if (connectionTimedOut.get()) {
+                if (error instanceof SocketTimeoutException) {
                     call.reject(
-                        "Printer tidak merespons dalam 12 detik. Pastikan printer menyala dan tidak dipakai tablet lain.",
+                        "Printer tidak merespons. Pastikan printer menyala dan tidak dipakai tablet lain.",
                         error
                     );
                 } else {
                     call.reject("Gagal terhubung atau mencetak: " + error.getMessage(), error);
                 }
             } finally {
-                connectionFinished.set(true);
-                if (timeoutTask != null) {
-                    timeoutTask.cancel(false);
-                }
                 if (socket != null) {
                     try {
                         socket.close();

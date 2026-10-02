@@ -220,6 +220,12 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                                     <IconPrinter size={18} />
                                     Coba Cetak Lagi
                                 </button>
+                                <Link
+                                    href={route("settings.printer")}
+                                    className="ml-2 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                    Atur Printer
+                                </Link>
                             </div>
                         )}
                     </div>
