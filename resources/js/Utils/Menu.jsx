@@ -41,6 +41,7 @@ import {
     IconBrandWhatsapp,
     IconToolsKitchen2,
     IconTrashX,
+    IconPrinter,
 } from "@tabler/icons-react";
 import hasAnyPermission from "./Permission";
 import React from "react";
@@ -405,6 +406,13 @@ export default function Menu() {
         {
             title: t("sidebar.sections.settings"),
             details: [
+                {
+                    title: "Pengaturan Printer",
+                    href: route("settings.printer"),
+                    active: url === "/dashboard/settings/printer",
+                    icon: <IconPrinter size={20} strokeWidth={1.5} />,
+                    permissions: hasAnyPermission(["transactions-access"]),
+                },
                 {
                     title: t("sidebar.items.paymentGateway"),
                     hidden: !showOptionalMenuItems,
