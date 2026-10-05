@@ -16,6 +16,7 @@ import {
     IconX,
     IconSearch,
     IconCalendar,
+    IconFileSpreadsheet,
 } from "@tabler/icons-react";
 
 // Summary Card Component
@@ -47,9 +48,9 @@ const defaultFilterState = {
     start_date: "",
     end_date: "",
     invoice: "",
-    cashier_id: "",
+    cashier_ids: [],
     customer_id: "",
-    warehouse_id: "",
+    warehouse_ids: [],
 };
 
 const formatCurrency = (value = 0) =>
@@ -62,6 +63,12 @@ const formatCurrency = (value = 0) =>
 const castFilterString = (value) =>
     typeof value === "number" ? String(value) : value ?? "";
 
+const castFilterArray = (value) => {
+    if (Array.isArray(value)) return value.map(String);
+    if (value === null || value === undefined || value === "") return [];
+    return [String(value)];
+};
+
 const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses = [] }) => {
     const [showFilters, setShowFilters] = useState(false);
     const [filterData, setFilterData] = useState({
@@ -69,17 +76,17 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
         start_date: castFilterString(filters?.start_date),
         end_date: castFilterString(filters?.end_date),
         invoice: castFilterString(filters?.invoice),
-        cashier_id: castFilterString(filters?.cashier_id),
+        cashier_ids: castFilterArray(filters?.cashier_ids),
         customer_id: castFilterString(filters?.customer_id),
-        warehouse_id: castFilterString(filters?.warehouse_id),
+        warehouse_ids: castFilterArray(filters?.warehouse_ids),
     });
 
-    const cashierFromFilters = useMemo(
+    const cashiersFromFilters = useMemo(
         () =>
-            cashiers.find(
-                (c) => castFilterString(c.id) === filterData.cashier_id
-            ) ?? null,
-        [cashiers, filterData.cashier_id]
+            cashiers.filter((cashier) =>
+                filterData.cashier_ids.includes(String(cashier.id))
+            ),
+        [cashiers, filterData.cashier_ids]
     );
 
     const customerFromFilters = useMemo(
@@ -90,13 +97,28 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
         [customers, filterData.customer_id]
     );
 
-    const [selectedCashier, setSelectedCashier] = useState(cashierFromFilters);
+    const warehousesFromFilters = useMemo(
+        () =>
+            warehouses.filter((warehouse) =>
+                filterData.warehouse_ids.includes(String(warehouse.id))
+            ),
+        [warehouses, filterData.warehouse_ids]
+    );
+
+    const [selectedCashiers, setSelectedCashiers] =
+        useState(cashiersFromFilters);
+    const [selectedWarehouses, setSelectedWarehouses] =
+        useState(warehousesFromFilters);
     const [selectedCustomer, setSelectedCustomer] =
         useState(customerFromFilters);
 
     useEffect(
-        () => setSelectedCashier(cashierFromFilters),
-        [cashierFromFilters]
+        () => setSelectedCashiers(cashiersFromFilters),
+        [cashiersFromFilters]
+    );
+    useEffect(
+        () => setSelectedWarehouses(warehousesFromFilters),
+        [warehousesFromFilters]
     );
     useEffect(
         () => setSelectedCustomer(customerFromFilters),
@@ -108,16 +130,27 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
             start_date: castFilterString(filters?.start_date),
             end_date: castFilterString(filters?.end_date),
             invoice: castFilterString(filters?.invoice),
-            cashier_id: castFilterString(filters?.cashier_id),
+            cashier_ids: castFilterArray(filters?.cashier_ids),
             customer_id: castFilterString(filters?.customer_id),
+            warehouse_ids: castFilterArray(filters?.warehouse_ids),
         });
     }, [filters]);
 
     const handleChange = (field, value) =>
         setFilterData((prev) => ({ ...prev, [field]: value }));
-    const handleSelectCashier = (value) => {
-        setSelectedCashier(value);
-        handleChange("cashier_id", value ? String(value.id) : "");
+    const handleSelectCashiers = (values) => {
+        setSelectedCashiers(values);
+        handleChange(
+            "cashier_ids",
+            values.map((cashier) => String(cashier.id))
+        );
+    };
+    const handleSelectWarehouses = (values) => {
+        setSelectedWarehouses(values);
+        handleChange(
+            "warehouse_ids",
+            values.map((warehouse) => String(warehouse.id))
+        );
     };
     const handleSelectCustomer = (value) => {
         setSelectedCustomer(value);
@@ -135,7 +168,8 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
 
     const resetFilters = () => {
         setFilterData(defaultFilterState);
-        setSelectedCashier(null);
+        setSelectedCashiers([]);
+        setSelectedWarehouses([]);
         setSelectedCustomer(null);
         router.get(route("reports.sales.index"), defaultFilterState, {
             preserveScroll: true,
@@ -155,9 +189,21 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
         filterData.invoice ||
         filterData.start_date ||
         filterData.end_date ||
-        filterData.cashier_id ||
+        filterData.cashier_ids.length > 0 ||
         filterData.customer_id ||
-        filterData.warehouse_id;
+        filterData.warehouse_ids.length > 0;
+
+    const exportUrl = useMemo(() => {
+        const appliedFilters = Object.fromEntries(
+            Object.entries(filters ?? {}).filter(([, value]) =>
+                Array.isArray(value)
+                    ? value.length > 0
+                    : value !== null && value !== ""
+            )
+        );
+
+        return route("reports.sales.export", appliedFilters);
+    }, [filters]);
 
     const safeSummary = {
         orders_count: summary?.orders_count ?? 0,
@@ -220,20 +266,29 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                             Analisis dan ringkasan penjualan
                         </p>
                     </div>
-                    <button
-                        onClick={() => setShowFilters(!showFilters)}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
-                            showFilters || hasActiveFilters
-                                ? "bg-primary-50 border-primary-200 text-primary-700 dark:bg-primary-950/50 dark:border-primary-800 dark:text-primary-400"
-                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                        }`}
-                    >
-                        <IconFilter size={18} />
-                        <span>Filter</span>
-                        {hasActiveFilters && (
-                            <span className="w-2 h-2 rounded-full bg-primary-500"></span>
-                        )}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <a
+                            href={exportUrl}
+                            className="inline-flex items-center gap-2 rounded-xl bg-success-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-success-700"
+                        >
+                            <IconFileSpreadsheet size={18} />
+                            <span>Export Excel</span>
+                        </a>
+                        <button
+                            onClick={() => setShowFilters(!showFilters)}
+                            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                                showFilters || hasActiveFilters
+                                    ? "bg-primary-50 border-primary-200 text-primary-700 dark:bg-primary-950/50 dark:border-primary-800 dark:text-primary-400"
+                                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                            }`}
+                        >
+                            <IconFilter size={18} />
+                            <span>Filter</span>
+                            {hasActiveFilters && (
+                                <span className="w-2 h-2 rounded-full bg-primary-500"></span>
+                            )}
+                        </button>
+                    </div>
                 </div>
 
                 {/* Summary Cards */}
@@ -247,7 +302,7 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                 {showFilters && (
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 animate-slide-up">
                         <form onSubmit={applyFilters}>
-                            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                                         Tanggal Mulai
@@ -298,11 +353,21 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                                     />
                                 </div>
                                 <InputSelect
-                                    label="Kasir"
+                                    label="Nama Kasir"
                                     data={cashiers}
-                                    selected={selectedCashier}
-                                    setSelected={handleSelectCashier}
+                                    selected={selectedCashiers}
+                                    setSelected={handleSelectCashiers}
                                     placeholder="Semua kasir"
+                                    multiple
+                                    searchable
+                                />
+                                <InputSelect
+                                    label="Tenant / Outlet"
+                                    data={warehouses}
+                                    selected={selectedWarehouses}
+                                    setSelected={handleSelectWarehouses}
+                                    placeholder="Semua tenant"
+                                    multiple
                                     searchable
                                 />
                                 <InputSelect

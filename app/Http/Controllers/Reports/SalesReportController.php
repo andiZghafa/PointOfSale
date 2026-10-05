@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Exports\SalesReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Profit;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SalesReportController extends Controller
 {
@@ -19,14 +21,7 @@ class SalesReportController extends Controller
      */
     public function index(Request $request)
     {
-        $filters = [
-            'start_date' => $request->input('start_date'),
-            'end_date' => $request->input('end_date'),
-            'invoice' => $request->input('invoice'),
-            'cashier_id' => $request->input('cashier_id'),
-            'customer_id' => $request->input('customer_id'),
-            'warehouse_id' => $request->input('warehouse_id'),
-        ];
+        $filters = $this->filters($request);
 
         $baseListQuery = $this->applyFilters(
             Transaction::query()
@@ -82,16 +77,59 @@ class SalesReportController extends Controller
     }
 
     /**
+     * Export the filtered sales report to Excel.
+     */
+    public function export(Request $request)
+    {
+        $filters = $this->filters($request);
+        $suffix = collect([$filters['start_date'], $filters['end_date']])
+            ->filter()
+            ->implode('-');
+        $filename = 'laporan-penjualan'.($suffix ? '-'.$suffix : '').'.xlsx';
+
+        return Excel::download(new SalesReportExport($filters), $filename);
+    }
+
+    protected function filters(Request $request): array
+    {
+        return [
+            'start_date' => $request->input('start_date'),
+            'end_date' => $request->input('end_date'),
+            'invoice' => $request->input('invoice'),
+            'cashier_ids' => $this->integerIds(
+                $request->input('cashier_ids', $request->input('cashier_id'))
+            ),
+            'customer_id' => $request->input('customer_id'),
+            'warehouse_ids' => $this->integerIds(
+                $request->input('warehouse_ids', $request->input('warehouse_id'))
+            ),
+        ];
+    }
+
+    protected function integerIds(mixed $value): array
+    {
+        $values = is_array($value) ? $value : [$value];
+
+        return collect($values)
+            ->filter(fn ($id) => $id !== null && $id !== '')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Apply table filters.
      */
     protected function applyFilters($query, array $filters)
     {
         return $query
             ->when($filters['invoice'] ?? null, fn ($q, $invoice) => $q->where('invoice', 'like', '%'.$invoice.'%'))
-            ->when($filters['cashier_id'] ?? null, fn ($q, $cashier) => $q->where('cashier_id', $cashier))
+            ->when($filters['cashier_ids'] ?? [], fn ($q, $cashiers) => $q->whereIn('cashier_id', $cashiers))
             ->when($filters['customer_id'] ?? null, fn ($q, $customer) => $q->where('customer_id', $customer))
             ->when($filters['start_date'] ?? null, fn ($q, $start) => $q->whereDate('created_at', '>=', $start))
             ->when($filters['end_date'] ?? null, fn ($q, $end) => $q->whereDate('created_at', '<=', $end))
-            ->when($filters['warehouse_id'] ?? null, fn ($q, $warehouse) => $q->where('warehouse_id', $warehouse));
+            ->when($filters['warehouse_ids'] ?? [], fn ($q, $warehouses) => $q->whereIn('warehouse_id', $warehouses));
     }
 }
