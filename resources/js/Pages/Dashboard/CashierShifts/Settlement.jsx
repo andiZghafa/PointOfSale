@@ -1,9 +1,15 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { Head, Link, usePage } from "@inertiajs/react";
 import {
     IconArrowLeft,
     IconPrinter,
 } from "@tabler/icons-react";
+import toast, { Toaster } from "react-hot-toast";
+import {
+    buildSettlementReceipt,
+    isNativePrinterAvailable,
+    printNativeText,
+} from "@/lib/nativePrinter";
 
 const currency = (value = 0) =>
     new Intl.NumberFormat("id-ID", {
@@ -425,10 +431,37 @@ export default function Settlement({ settlement, format = "thermal80" }) {
     const { storeProfile } = usePage().props;
     const isA4 = format === "a4";
     const shift = settlement.shift;
+    const nativePrinter = isNativePrinterAvailable();
+    const [printing, setPrinting] = useState(false);
+
+    const handlePrint = useCallback(async () => {
+        if (isA4 || !nativePrinter) {
+            window.print();
+            return;
+        }
+
+        if (printing) return;
+
+        setPrinting(true);
+        try {
+            await printNativeText(
+                buildSettlementReceipt(settlement, storeProfile, 48)
+            );
+            toast.success("Settlement berhasil dicetak");
+        } catch (error) {
+            toast.error(
+                error?.message ||
+                    "Cetak Bluetooth gagal. Periksa printer default."
+            );
+        } finally {
+            setPrinting(false);
+        }
+    }, [isA4, nativePrinter, printing, settlement, storeProfile]);
 
     return (
         <>
             <Head title={`Settlement Shift #${shift.id}`} />
+            <Toaster position="top-right" />
             <style>{`
                 @media print {
                     @page {
@@ -474,11 +507,14 @@ export default function Settlement({ settlement, format = "thermal80" }) {
                     <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
-                            onClick={() => window.print()}
-                            className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/25 transition hover:bg-primary-600"
+                            onClick={handlePrint}
+                            disabled={printing}
+                            className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/25 transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <IconPrinter size={19} />
-                            Cetak Settlement {isA4 ? "A4" : "80mm"}
+                            {printing
+                                ? "Mencetak..."
+                                : `Cetak Settlement ${isA4 ? "A4" : "80mm"}`}
                         </button>
                     </div>
                 </div>

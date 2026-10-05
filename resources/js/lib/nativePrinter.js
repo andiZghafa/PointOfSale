@@ -195,3 +195,70 @@ export function buildHoldReceipt(hold, width = 32) {
     rows.push(line(width));
     return `${rows.join("\n")}\n`;
 }
+
+export function buildSettlementReceipt(settlement, store = {}, width = 48) {
+    const shift = settlement?.shift || {};
+    const totals = settlement?.totals || {};
+    const products = settlement?.products || [];
+    const payments = settlement?.payment_breakdown || [];
+    const paymentLabels = {
+        cash: "Tunai",
+        edc: "EDC",
+        bank_transfer: "Transfer Bank",
+        midtrans: "Midtrans",
+        xendit: "Xendit",
+        pay_later: "Bayar Nanti",
+    };
+    const rows = [
+        center(store.name || "IDM POINT OF SALE", width),
+        ...wrap(store.address || "", width).map((row) => center(row, width)),
+    ];
+
+    if (store.phone) rows.push(center(`Telp: ${store.phone}`, width));
+
+    rows.push(
+        center("SETTLEMENT KASIR", width),
+        line(width, "="),
+        columns("No", `SHIFT #${shift.id || "-"}`, width),
+        columns("Tgl", dateTime(shift.closed_at || shift.opened_at), width),
+        columns("Kasir", shift.user?.name || "-", width),
+        line(width, "=")
+    );
+
+    if (products.length > 0) {
+        products.forEach((product) => {
+            rows.push(...wrap(product.title || "Produk", width));
+            rows.push(
+                columns(
+                    `${Number(product.qty || 0)}x`,
+                    money(product.total),
+                    width
+                )
+            );
+        });
+    } else {
+        rows.push(center("Tidak ada produk terjual", width));
+    }
+
+    rows.push(line(width));
+    payments.forEach((payment) => {
+        const label = paymentLabels[payment.method] || clean(payment.method).toUpperCase();
+        rows.push(
+            columns(
+                `${label} (${Number(payment.transactions_count || 0)})`,
+                money(payment.total),
+                width
+            )
+        );
+    });
+    rows.push(columns("TOTAL", money(totals.sales_total), width));
+    rows.push(
+        line(width),
+        columns("Total Kas", money(shift.expected_cash), width),
+        columns("Kas Aktual", money(shift.actual_cash), width),
+        line(width, "="),
+        center("Settlement selesai", width)
+    );
+
+    return `${rows.filter((row) => row !== "").join("\n")}\n`;
+}
