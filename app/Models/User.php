@@ -27,6 +27,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $fillable = [
         'name',
         'warehouse_id',
+        'all_warehouse_access',
         'email',
         'password',
         'avatar',
@@ -55,6 +56,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'is_sandbox' => 'boolean',
             'warehouse_id' => 'integer',
+            'all_warehouse_access' => 'boolean',
             'password' => 'hashed',
         ];
     }
@@ -129,6 +131,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function warehouse()
     {
         return $this->belongsTo(Warehouse::class);
+    }
+
+    public function accessibleWarehouses()
+    {
+        return $this->belongsToMany(Warehouse::class, 'user_warehouse_access')->withTimestamps();
     }
 
     public function auditLogs()

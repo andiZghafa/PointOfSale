@@ -8,12 +8,16 @@ use App\Models\Profit;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\User;
-use App\Models\Warehouse;
+use App\Services\TenantAccessService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ProfitReportController extends Controller
 {
+    public function __construct(
+        private readonly TenantAccessService $tenantAccessService
+    ) {}
+
     public function index(Request $request)
     {
         $filters = [
@@ -25,11 +29,13 @@ class ProfitReportController extends Controller
             'warehouse_id' => $request->input('warehouse_id'),
         ];
 
+        $transactionQuery = Transaction::query()
+            ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
+            ->withSum('profits as total_profit', 'total')
+            ->withSum('details as total_items', 'qty');
+        $this->tenantAccessService->apply($transactionQuery, $request->user());
         $baseQuery = $this->applyFilters(
-            Transaction::query()
-                ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
-                ->withSum('profits as total_profit', 'total')
-                ->withSum('details as total_items', 'qty'),
+            $transactionQuery,
             $filters
         )->orderByDesc('created_at');
 
@@ -64,13 +70,17 @@ class ProfitReportController extends Controller
             'best_profit' => (int) ($bestTransaction?->total_profit ?? 0),
         ];
 
+        $accessibleWarehouseIds = $this->tenantAccessService->warehouseIds($request->user());
+
         return Inertia::render('Dashboard/Reports/Profit', [
             'transactions' => $transactions,
             'summary' => $summary,
             'filters' => $filters,
-            'cashiers' => User::select('id', 'name')->orderBy('name')->get(),
+            'cashiers' => User::select('id', 'name')
+                ->when($accessibleWarehouseIds !== null, fn ($query) => $query->whereIn('warehouse_id', $accessibleWarehouseIds))
+                ->orderBy('name')->get(),
             'customers' => Customer::select('id', 'name')->orderBy('name')->get(),
-            'warehouses' => Warehouse::active()->orderBy('code')->get(['id', 'code', 'name']),
+            'warehouses' => $this->tenantAccessService->visibleWarehouses($request->user()),
         ]);
     }
 

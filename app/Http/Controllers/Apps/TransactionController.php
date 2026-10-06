@@ -16,6 +16,7 @@ use App\Services\AuditLogService;
 use App\Services\CashierShiftService;
 use App\Services\LoyaltyService;
 use App\Services\PricingService;
+use App\Services\TenantAccessService;
 use App\Services\UnitConversionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +32,8 @@ class TransactionController extends Controller
         private readonly CashierShiftService $cashierShiftService,
         private readonly AuditLogService $auditLogService,
         private readonly PricingService $pricingService,
-        private readonly LoyaltyService $loyaltyService
+        private readonly LoyaltyService $loyaltyService,
+        private readonly TenantAccessService $tenantAccessService
     ) {}
 
     /**
@@ -918,8 +920,16 @@ class TransactionController extends Controller
             ]);
         }
 
-        if (! $request->user()->isSuperAdmin()) {
+        $isCashierOperator = $this->tenantAccessService->isCashierOperator($request->user());
+
+        if ($isCashierOperator) {
+            $filters['warehouse_id'] = null;
+        }
+
+        if ($isCashierOperator || (! $request->user()->isSuperAdmin() && ! $request->user()->can('dashboard-access'))) {
             $query->where('cashier_id', $request->user()->id);
+        } else {
+            $this->tenantAccessService->apply($query, $request->user(), 'warehouse_id');
         }
 
         $query
@@ -937,7 +947,16 @@ class TransactionController extends Controller
             });
 
         $transactions = $query->paginate($this->perPage())->withQueryString();
-        $warehouses = Warehouse::active()->orderBy('code')->get(['id', 'code', 'name']);
+        $warehouses = ! $isCashierOperator && ($request->user()->isSuperAdmin() || $request->user()->can('dashboard-access'))
+            ? $this->tenantAccessService->visibleWarehouses($request->user())
+            : Warehouse::active()
+                ->when(
+                    $request->user()->warehouse_id,
+                    fn (Builder $builder, $warehouseId) => $builder->whereKey($warehouseId),
+                    fn (Builder $builder) => $builder->whereRaw('1 = 0')
+                )
+                ->orderBy('code')
+                ->get(['id', 'code', 'name']);
         $transactions->through(function (Transaction $transaction) use ($salesReturnTablesReady) {
             $canCreateSalesReturn = false;
             $returnApproval = null;

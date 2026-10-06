@@ -8,6 +8,16 @@ use Illuminate\Validation\Rule;
 
 class UserRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'all_warehouse_access' => $this->has('all_warehouse_access')
+                ? $this->boolean('all_warehouse_access')
+                : true,
+            'warehouse_ids' => $this->input('warehouse_ids', []),
+        ]);
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -36,6 +46,17 @@ class UserRequest extends FormRequest
             'warehouse_id' => [
                 'nullable',
                 'integer',
+                Rule::exists('warehouses', 'id')->where('is_active', true),
+            ],
+            'all_warehouse_access' => ['required', 'boolean'],
+            'warehouse_ids' => [
+                Rule::requiredIf(fn () => ! $this->boolean('all_warehouse_access')),
+                'array',
+                Rule::when(! $this->boolean('all_warehouse_access'), ['min:1']),
+            ],
+            'warehouse_ids.*' => [
+                'integer',
+                'distinct',
                 Rule::exists('warehouses', 'id')->where('is_active', true),
             ],
             'selectedRoles' => ['required', 'array', 'min:1'],

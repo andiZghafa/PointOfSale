@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Apps;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
-use App\Models\Warehouse;
+use App\Services\TenantAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,12 +13,13 @@ use Inertia\Response;
 
 class ProductOutletController extends Controller
 {
+    public function __construct(
+        private readonly TenantAccessService $tenantAccessService
+    ) {}
+
     public function index(Request $request): Response
     {
-        $warehouses = Warehouse::active()
-            ->orderBy('sort_order')
-            ->orderBy('code')
-            ->get(['id', 'code', 'name', 'type']);
+        $warehouses = $this->tenantAccessService->visibleWarehouses($request->user());
 
         $selectedWarehouseId = $request->integer('warehouse_id') ?: $warehouses->first()?->id;
 
@@ -60,6 +61,10 @@ class ProductOutletController extends Controller
         ]);
 
         $warehouseId = (int) $validated['warehouse_id'];
+        $accessibleWarehouseIds = $this->tenantAccessService->warehouseIds($request->user());
+
+        abort_if($accessibleWarehouseIds !== null && ! in_array($warehouseId, $accessibleWarehouseIds, true), 403);
+
         $productIds = collect($validated['product_ids'])->map(fn ($id) => (int) $id)->unique()->values();
         $now = now();
 

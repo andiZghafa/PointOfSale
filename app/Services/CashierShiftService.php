@@ -12,6 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class CashierShiftService
 {
+    public function __construct(
+        private readonly TenantAccessService $tenantAccessService
+    ) {}
+
     public function getActiveShiftForUser(int $userId): ?CashierShift
     {
         return CashierShift::query()
@@ -183,8 +187,16 @@ class CashierShiftService
 
     public function visibleToUser(Builder $query, User $user): Builder
     {
-        if ($user->isSuperAdmin() || $user->can('cashier-shifts-force-close')) {
+        if ($user->isSuperAdmin()) {
             return $query;
+        }
+
+        if ($this->tenantAccessService->isCashierOperator($user)) {
+            return $query->where('user_id', $user->id);
+        }
+
+        if ($user->can('dashboard-access') || $user->can('cashier-shifts-force-close')) {
+            return $this->tenantAccessService->apply($query, $user, 'warehouse_id');
         }
 
         return $query->where('user_id', $user->id);

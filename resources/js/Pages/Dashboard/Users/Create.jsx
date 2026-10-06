@@ -25,6 +25,8 @@ export default function Create() {
         is_sandbox: false,
         selectedRoles: [],
         warehouse_id: "",
+        all_warehouse_access: true,
+        warehouse_ids: [],
         avatar: null,
     });
 
@@ -38,6 +40,25 @@ export default function Create() {
             items.push(e.target.value);
         }
         setData("selectedRoles", items);
+    };
+
+    const toggleWarehouseAccess = (warehouseId) => {
+        const id = Number(warehouseId);
+        const allWarehouseIds = warehouses.map((warehouse) => Number(warehouse.id));
+        const currentIds = data.all_warehouse_access
+            ? allWarehouseIds
+            : data.warehouse_ids;
+        const warehouseIds = currentIds.includes(id)
+            ? currentIds.filter((item) => item !== id)
+            : [...currentIds, id];
+        const selectsAll = allWarehouseIds.length > 0
+            && warehouseIds.length === allWarehouseIds.length;
+
+        setData({
+            ...data,
+            all_warehouse_access: selectsAll,
+            warehouse_ids: selectsAll ? [] : warehouseIds,
+        });
     };
 
     const submit = (e) => {
@@ -226,6 +247,51 @@ export default function Create() {
                         </p>
                         {errors.warehouse_id && (
                             <p className="mt-2 text-xs text-danger-500">{errors.warehouse_id}</p>
+                        )}
+                    </div>
+
+                    {/* Dashboard tenant scope */}
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+                        <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
+                            <IconBuildingStore size={16} />
+                            Cakupan Data Dashboard
+                        </h3>
+                        <label className="flex items-start gap-3 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={data.all_warehouse_access}
+                                onChange={(event) =>
+                                    setData({
+                                        ...data,
+                                        all_warehouse_access: event.target.checked,
+                                        warehouse_ids: event.target.checked ? [] : data.warehouse_ids,
+                                    })
+                                }
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-500 focus:ring-primary-500"
+                            />
+                            <span>
+                                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Akses semua tenant</span>
+                                <span className="block text-xs text-slate-500">Berlaku untuk dashboard, laporan, riwayat transaksi, dan shift.</span>
+                            </span>
+                        </label>
+                        <p className="mt-4 mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                            Pilih tenant yang dapat diakses
+                        </p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                            {warehouses.map((warehouse) => (
+                                <label key={warehouse.id} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.all_warehouse_access || data.warehouse_ids.includes(Number(warehouse.id))}
+                                        onChange={() => toggleWarehouseAccess(warehouse.id)}
+                                        className="h-4 w-4 rounded border-slate-300 text-primary-500 focus:ring-primary-500"
+                                    />
+                                    <span className="text-sm text-slate-700 dark:text-slate-300">{warehouse.code} — {warehouse.name}</span>
+                                </label>
+                            ))}
+                        </div>
+                        {(errors.all_warehouse_access || errors.warehouse_ids) && (
+                            <p className="mt-2 text-xs text-danger-500">{errors.all_warehouse_access || errors.warehouse_ids}</p>
                         )}
                     </div>
 

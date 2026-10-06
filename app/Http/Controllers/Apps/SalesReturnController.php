@@ -18,6 +18,7 @@ use App\Notifications\SalesReturnSubmittedNotification;
 use App\Services\AuditLogService;
 use App\Services\CashierShiftService;
 use App\Services\StockMutationService;
+use App\Services\TenantAccessService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,7 +38,8 @@ class SalesReturnController extends Controller
     public function __construct(
         private readonly StockMutationService $stockMutationService,
         private readonly CashierShiftService $cashierShiftService,
-        private readonly AuditLogService $auditLogService
+        private readonly AuditLogService $auditLogService,
+        private readonly TenantAccessService $tenantAccessService
     ) {}
 
     public function index(Request $request): Response
@@ -52,7 +54,7 @@ class SalesReturnController extends Controller
             'return_type' => $request->input('return_type'),
         ];
 
-        $salesReturns = SalesReturn::query()
+        $salesReturnsQuery = SalesReturn::query()
             ->with(['transaction:id,invoice,payment_method,payment_status', 'customer:id,name', 'cashier:id,name'])
             ->when($request->user()->is_sandbox, fn (Builder $query) => $query->where('is_sandbox', true))
             ->when(! $request->user()->is_sandbox && ! $this->canApproveReturns($request), fn (Builder $query) => $query->where('is_sandbox', false))
@@ -60,7 +62,13 @@ class SalesReturnController extends Controller
                 $query->whereHas('transaction', function (Builder $builder) use ($request) {
                     $builder->where('cashier_id', $request->user()->id);
                 });
-            })
+            });
+
+        if ($this->canApproveReturns($request)) {
+            $salesReturnsQuery->whereHas('transaction', fn (Builder $query) => $this->tenantAccessService->apply($query, $request->user()));
+        }
+
+        $salesReturns = $salesReturnsQuery
             ->when($filters['code'], fn (Builder $query, $code) => $query->where('code', 'like', '%'.$code.'%'))
             ->when($filters['invoice'], function (Builder $query, $invoice) {
                 $query->whereHas('transaction', fn (Builder $builder) => $builder->where('invoice', 'like', '%'.$invoice.'%'));
@@ -376,21 +384,30 @@ class SalesReturnController extends Controller
             ? Transaction::withSandbox()->where('is_sandbox', true)
             : Transaction::query();
 
-        return $query
+        $query
             ->with([
                 'cashier:id,name',
                 'customer:id,name',
                 'receivable',
                 'details.product:id,title,barcode,sku,buy_price',
                 'details.salesReturnItems.salesReturn:id,status',
-            ])
-            ->when(! $request->user()->isSuperAdmin(), fn (Builder $query) => $query->where('cashier_id', $request->user()->id))
-            ->findOrFail($transactionId);
+            ]);
+
+        if (
+            $this->tenantAccessService->isCashierOperator($request->user())
+            || (! $request->user()->isSuperAdmin() && ! $request->user()->can('dashboard-access'))
+        ) {
+            $query->where('cashier_id', $request->user()->id);
+        } else {
+            $this->tenantAccessService->apply($query, $request->user());
+        }
+
+        return $query->findOrFail($transactionId);
     }
 
     private function resolveAccessibleSalesReturn(Request $request, int $salesReturnId): SalesReturn
     {
-        return SalesReturn::query()
+        $query = SalesReturn::query()
             ->with([
                 'customer:id,name',
                 'cashier:id,name',
@@ -406,8 +423,13 @@ class SalesReturnController extends Controller
             ->when(! $request->user()->is_sandbox && ! $this->canApproveReturns($request), fn (Builder $query) => $query->where('is_sandbox', false))
             ->when(! $this->canApproveReturns($request), function (Builder $query) use ($request) {
                 $query->whereHas('transaction', fn (Builder $builder) => $builder->where('cashier_id', $request->user()->id));
-            })
-            ->findOrFail($salesReturnId);
+            });
+
+        if ($this->canApproveReturns($request)) {
+            $query->whereHas('transaction', fn (Builder $builder) => $this->tenantAccessService->apply($builder, $request->user()));
+        }
+
+        return $query->findOrFail($salesReturnId);
     }
 
     private function transformTransactionForEditor(Transaction $transaction, ?SalesReturn $salesReturn = null): array
@@ -701,20 +723,28 @@ class SalesReturnController extends Controller
 
     private function notifyApprovers(SalesReturn $salesReturn): void
     {
-        $salesReturn->loadMissing(['transaction:id,invoice', 'cashier:id,name,email']);
+        $salesReturn->loadMissing(['transaction:id,invoice,warehouse_id', 'cashier:id,name,email']);
 
         $permissionUsers = User::query()
             ->whereHas('permissions', fn (Builder $query) => $query->where('name', 'sales-returns-complete'))
             ->orWhereHas('roles.permissions', fn (Builder $query) => $query->where('name', 'sales-returns-complete'))
+            ->with('accessibleWarehouses:id')
             ->get();
         $superAdmins = User::query()
             ->whereHas('roles', fn (Builder $query) => $query->where('name', 'super-admin'))
+            ->with('accessibleWarehouses:id')
             ->get();
 
         $permissionUsers
             ->merge($superAdmins)
             ->unique('id')
             ->where('id', '!=', $salesReturn->cashier_id)
+            ->filter(function (User $user) use ($salesReturn) {
+                $warehouseIds = $this->tenantAccessService->warehouseIds($user);
+
+                return $warehouseIds === null
+                    || in_array((int) $salesReturn->transaction?->warehouse_id, $warehouseIds, true);
+            })
             ->each(fn (User $user) => $this->sendReturnNotification(
                 $user,
                 new SalesReturnSubmittedNotification($salesReturn)

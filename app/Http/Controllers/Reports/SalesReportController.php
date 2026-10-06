@@ -9,13 +9,17 @@ use App\Models\Profit;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\User;
-use App\Models\Warehouse;
+use App\Services\TenantAccessService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
 class SalesReportController extends Controller
 {
+    public function __construct(
+        private readonly TenantAccessService $tenantAccessService
+    ) {}
+
     /**
      * Display the sales report.
      */
@@ -23,11 +27,13 @@ class SalesReportController extends Controller
     {
         $filters = $this->filters($request);
 
+        $listQuery = Transaction::query()
+            ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
+            ->withSum('details as total_items', 'qty')
+            ->withSum('profits as total_profit', 'total');
+        $this->tenantAccessService->apply($listQuery, $request->user());
         $baseListQuery = $this->applyFilters(
-            Transaction::query()
-                ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
-                ->withSum('details as total_items', 'qty')
-                ->withSum('profits as total_profit', 'total'),
+            $listQuery,
             $filters
         )->orderByDesc('created_at');
 
@@ -35,7 +41,9 @@ class SalesReportController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $aggregateQuery = $this->applyFilters(Transaction::query(), $filters);
+        $aggregateBaseQuery = Transaction::query();
+        $this->tenantAccessService->apply($aggregateBaseQuery, $request->user());
+        $aggregateQuery = $this->applyFilters($aggregateBaseQuery, $filters);
 
         $totals = (clone $aggregateQuery)
             ->selectRaw('
@@ -66,13 +74,17 @@ class SalesReportController extends Controller
                 : 0,
         ];
 
+        $accessibleWarehouseIds = $this->tenantAccessService->warehouseIds($request->user());
+
         return Inertia::render('Dashboard/Reports/Sales', [
             'transactions' => $transactions,
             'summary' => $summary,
             'filters' => $filters,
-            'cashiers' => User::select('id', 'name')->orderBy('name')->get(),
+            'cashiers' => User::select('id', 'name')
+                ->when($accessibleWarehouseIds !== null, fn ($query) => $query->whereIn('warehouse_id', $accessibleWarehouseIds))
+                ->orderBy('name')->get(),
             'customers' => Customer::select('id', 'name')->orderBy('name')->get(),
-            'warehouses' => Warehouse::active()->orderBy('code')->get(['id', 'code', 'name']),
+            'warehouses' => $this->tenantAccessService->visibleWarehouses($request->user()),
         ]);
     }
 
@@ -87,7 +99,10 @@ class SalesReportController extends Controller
             ->implode('-');
         $filename = 'laporan-penjualan'.($suffix ? '-'.$suffix : '').'.xlsx';
 
-        return Excel::download(new SalesReportExport($filters), $filename);
+        return Excel::download(
+            new SalesReportExport($filters, $this->tenantAccessService->warehouseIds($request->user())),
+            $filename
+        );
     }
 
     protected function filters(Request $request): array

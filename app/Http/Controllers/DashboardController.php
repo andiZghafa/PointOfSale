@@ -12,7 +12,9 @@ use App\Models\SalesReturnItem;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
+use App\Models\User;
 use App\Services\CashierShiftService;
+use App\Services\TenantAccessService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,18 +22,34 @@ use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly TenantAccessService $tenantAccessService
+    ) {}
+
     public function index(CashierShiftService $cashierShiftService)
     {
+        $user = request()->user();
+        $warehouseIds = $this->tenantAccessService->warehouseIds($user);
         $netTransactionExpression = $this->netTransactionExpression();
-        $netTransactions = $this->netTransactionQuery();
-        $totalCategories = Category::count();
-        $totalProducts = Product::count();
+        $netTransactions = $this->netTransactionQuery($user);
+        $totalCategories = Category::query()
+            ->when($warehouseIds !== null, fn (Builder $query) => $query->whereHas(
+                'products.warehouses',
+                fn (Builder $warehouseQuery) => $warehouseQuery->whereIn('warehouses.id', $warehouseIds)
+            ))
+            ->count();
+        $totalProducts = $this->applyProductTenantScope(Product::query(), $warehouseIds)->count();
         $totalTransactions = (clone $netTransactions)
             ->whereRaw("{$netTransactionExpression} > 0")
             ->count('transactions.id');
-        $totalCustomers = Customer::count();
+        $totalCustomers = Customer::query()
+            ->when($warehouseIds !== null, fn (Builder $query) => $query->whereHas(
+                'transactions',
+                fn (Builder $transactionQuery) => $transactionQuery->whereIn('warehouse_id', $warehouseIds)
+            ))
+            ->count();
         $totalRevenue = (int) (clone $netTransactions)->sum(DB::raw($netTransactionExpression));
-        $totalProfit = $this->netProfitQuery()->sum(DB::raw($this->netProfitExpression()));
+        $totalProfit = $this->netProfitQuery($user)->sum(DB::raw($this->netProfitExpression()));
         $averageOrder = $totalTransactions > 0 ? $totalRevenue / $totalTransactions : 0;
         $todayNetTransactions = (clone $netTransactions)
             ->whereDate('transactions.created_at', Carbon::today());
@@ -41,7 +59,7 @@ class DashboardController extends Controller
 
         // New: Today's Sales and Profit
         $todaySales = (int) (clone $todayNetTransactions)->sum(DB::raw($netTransactionExpression));
-        $todayProfit = (int) $this->netProfitQuery()
+        $todayProfit = (int) $this->netProfitQuery($user)
             ->whereDate('profits.created_at', Carbon::today())
             ->sum(DB::raw($this->netProfitExpression()));
 
@@ -80,7 +98,7 @@ class DashboardController extends Controller
             ->select('transaction_details.product_id')
             ->selectRaw("SUM({$remainingQtyExpression}) as qty")
             ->selectRaw("SUM({$remainingItemTotalExpression}) as total")
-            ->whereHas('transaction')
+            ->whereHas('transaction', fn (Builder $query) => $this->tenantAccessService->apply($query, $user))
             ->with('product:id,title,sku')
             ->groupBy('transaction_details.product_id')
             ->havingRaw("SUM({$remainingQtyExpression}) > 0")
@@ -97,7 +115,8 @@ class DashboardController extends Controller
             });
 
         // New: Low Stock Products (stock < 10)
-        $lowStockProducts = Product::where('stock', '<', 10)
+        $lowStockProducts = $this->applyProductTenantScope(Product::query(), $warehouseIds)
+            ->where('stock', '<', 10)
             ->orderBy('stock', 'asc')
             ->take(5)
             ->get()
@@ -114,13 +133,14 @@ class DashboardController extends Controller
         $recentlySoldProductIds = TransactionDetail::query()
             ->leftJoinSub($this->completedReturnItemsSubquery(), 'completed_return_items', fn ($join) => $join->on('transaction_details.id', '=', 'completed_return_items.transaction_detail_id'))
             ->where('transaction_details.created_at', '>=', $thirtyDaysAgo)
-            ->whereHas('transaction')
+            ->whereHas('transaction', fn (Builder $query) => $this->tenantAccessService->apply($query, $user))
             ->select('transaction_details.product_id')
             ->groupBy('transaction_details.product_id')
             ->havingRaw("SUM({$remainingQtyExpression}) > 0")
             ->pluck('transaction_details.product_id');
 
-        $slowMovingProducts = Product::whereNotIn('id', $recentlySoldProductIds)
+        $slowMovingProducts = $this->applyProductTenantScope(Product::query(), $warehouseIds)
+            ->whereNotIn('id', $recentlySoldProductIds)
             ->where('stock', '>', 0)
             ->take(5)
             ->get()
@@ -185,16 +205,18 @@ class DashboardController extends Controller
                 ];
             });
 
-        $activeShifts = CashierShift::query()
+        $activeShiftsQuery = CashierShift::query()
             ->with('user:id,name')
             ->where('is_sandbox', false)
             ->open()
-            ->latest('opened_at')
+            ->latest('opened_at');
+        $this->tenantAccessService->apply($activeShiftsQuery, $user);
+        $activeShifts = $activeShiftsQuery
             ->take(5)
             ->get()
-            ->map(function (CashierShift $shift) use ($cashierShiftService, $netTransactionExpression) {
+            ->map(function (CashierShift $shift) use ($cashierShiftService, $netTransactionExpression, $user) {
                 $summary = $cashierShiftService->calculateSummary($shift);
-                $summary['transactions_count'] = $this->netTransactionQuery()
+                $summary['transactions_count'] = $this->netTransactionQuery($user)
                     ->where('transactions.cashier_shift_id', $shift->id)
                     ->whereRaw("{$netTransactionExpression} > 0")
                     ->count('transactions.id');
@@ -258,14 +280,16 @@ class DashboardController extends Controller
             ->groupBy('sales_return_items.transaction_detail_id');
     }
 
-    private function netTransactionQuery(): Builder
+    private function netTransactionQuery(User $user): Builder
     {
-        return Transaction::query()
+        $query = Transaction::query()
             ->leftJoinSub(
                 $this->completedReturnsSubquery(),
                 'completed_returns',
                 fn ($join) => $join->on('transactions.id', '=', 'completed_returns.transaction_id')
             );
+
+        return $this->tenantAccessService->apply($query, $user, 'transactions.warehouse_id');
     }
 
     private function netTransactionExpression(): string
@@ -274,9 +298,9 @@ class DashboardController extends Controller
             .'THEN transactions.grand_total - COALESCE(completed_returns.returned_total, 0) ELSE 0 END';
     }
 
-    private function netProfitQuery()
+    private function netProfitQuery(User $user)
     {
-        return Profit::query()
+        $query = Profit::query()
             ->join('transactions', 'transactions.id', '=', 'profits.transaction_id')
             ->leftJoinSub(
                 $this->completedReturnsSubquery(),
@@ -284,6 +308,8 @@ class DashboardController extends Controller
                 fn ($join) => $join->on('transactions.id', '=', 'completed_returns.transaction_id')
             )
             ->where('transactions.is_sandbox', false);
+
+        return $this->tenantAccessService->apply($query, $user, 'transactions.warehouse_id');
     }
 
     private function netProfitExpression(): string
@@ -291,5 +317,16 @@ class DashboardController extends Controller
         $netTransactionExpression = $this->netTransactionExpression();
 
         return "CASE WHEN transactions.grand_total > 0 THEN profits.total * ({$netTransactionExpression}) / transactions.grand_total ELSE 0 END";
+    }
+
+    private function applyProductTenantScope(Builder $query, ?array $warehouseIds): Builder
+    {
+        return $query->when(
+            $warehouseIds !== null,
+            fn (Builder $builder) => $builder->whereHas(
+                'warehouses',
+                fn (Builder $warehouseQuery) => $warehouseQuery->whereIn('warehouses.id', $warehouseIds)
+            )
+        );
     }
 }

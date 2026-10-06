@@ -17,10 +17,11 @@ import {
     IconPencilCog,
     IconPencilCheck,
     IconShield,
+    IconCopy,
 } from "@tabler/icons-react";
 
 // Role Card Component
-function RoleCard({ role, onEdit, onDelete, canUpdate, canDelete }) {
+function RoleCard({ role, onEdit, onDuplicate, onDelete, canCreate, canUpdate, canDelete }) {
     return (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-lg transition-all">
             {/* Header */}
@@ -61,8 +62,8 @@ function RoleCard({ role, onEdit, onDelete, canUpdate, canDelete }) {
             </div>
 
             {/* Actions */}
-            {(canUpdate || canDelete) && (
-                <div className="flex border-t border-slate-100 dark:border-slate-800">
+            {(canCreate || canUpdate || canDelete) && (
+                <div className="flex divide-x divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
                     {canUpdate && (
                         <button
                             onClick={onEdit}
@@ -72,8 +73,14 @@ function RoleCard({ role, onEdit, onDelete, canUpdate, canDelete }) {
                             <span>Edit</span>
                         </button>
                     )}
-                    {canUpdate && canDelete && (
-                        <div className="w-px bg-slate-100 dark:bg-slate-800" />
+                    {canCreate && (
+                        <button
+                            onClick={onDuplicate}
+                            className="flex-1 flex items-center justify-center gap-1.5 py-3 text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-950/50 text-sm font-medium transition-colors"
+                        >
+                            <IconCopy size={16} />
+                            <span>Duplikat</span>
+                        </button>
                     )}
                     {canDelete && (
                         <button
@@ -170,6 +177,17 @@ export default function Index() {
             selectedPermission: role.permissions,
             name: role.name,
             isUpdate: true,
+            isOpen: true,
+            _step_up_password: "",
+        });
+    };
+
+    const handleDuplicate = (role) => {
+        setData({
+            id: "",
+            selectedPermission: role.permissions,
+            name: `${role.name}-copy`,
+            isUpdate: false,
             isOpen: true,
             _step_up_password: "",
         });
@@ -303,7 +321,9 @@ export default function Index() {
                             key={role.id}
                             role={role}
                             onEdit={() => handleEdit(role)}
+                            onDuplicate={() => handleDuplicate(role)}
                             onDelete={() => handleDelete(role.id)}
+                            canCreate={canCreateRoles}
                             canUpdate={canUpdateRoles}
                             canDelete={canDeleteRoles}
                         />

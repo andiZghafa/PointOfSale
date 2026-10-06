@@ -11,7 +11,10 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping
 {
-    public function __construct(private readonly array $filters = []) {}
+    public function __construct(
+        private readonly array $filters = [],
+        private readonly ?array $accessibleWarehouseIds = null
+    ) {}
 
     public function query(): Builder
     {
@@ -23,6 +26,10 @@ class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, With
             ])
             ->withSum('details as total_items', 'qty')
             ->withSum('profits as total_profit', 'total')
+            ->when(
+                $this->accessibleWarehouseIds !== null,
+                fn (Builder $query) => $query->whereIn('warehouse_id', $this->accessibleWarehouseIds)
+            )
             ->when(
                 $this->filters['invoice'] ?? null,
                 fn (Builder $query, string $invoice) => $query->where('invoice', 'like', '%'.$invoice.'%')

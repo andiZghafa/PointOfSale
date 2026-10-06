@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\AuditLogService;
 use App\Services\CashierShiftService;
+use App\Services\TenantAccessService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,13 +24,16 @@ class CashierShiftController extends Controller
 {
     public function __construct(
         private readonly CashierShiftService $cashierShiftService,
-        private readonly AuditLogService $auditLogService
+        private readonly AuditLogService $auditLogService,
+        private readonly TenantAccessService $tenantAccessService
     ) {}
 
     public function index(Request $request): Response
     {
         $filters = [
-            'cashier_id' => $request->input('cashier_id'),
+            'cashier_id' => $this->tenantAccessService->isCashierOperator($request->user())
+                ? null
+                : $request->input('cashier_id'),
             'status' => $request->input('status'),
             'opened_from' => $request->input('opened_from'),
             'opened_to' => $request->input('opened_to'),
@@ -50,21 +54,31 @@ class CashierShiftController extends Controller
         $shifts->through(fn (CashierShift $shift) => $this->transformShift($shift));
 
         $activeShift = $this->cashierShiftService->getActiveShiftForUser($request->user()->id);
-        $cashiers = $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close')
+        $isCashierOperator = $this->tenantAccessService->isCashierOperator($request->user());
+        $canViewTeam = ! $isCashierOperator && (
+            $request->user()->isSuperAdmin()
+            || $request->user()->can('cashier-shifts-force-close')
+            || $request->user()->can('dashboard-access')
+        );
+        $accessibleWarehouseIds = $this->tenantAccessService->warehouseIds($request->user());
+        $cashiers = $canViewTeam
             ? User::query()
                 ->where('is_sandbox', (bool) $request->user()->is_sandbox)
+                ->when($accessibleWarehouseIds !== null, fn (Builder $builder) => $builder->whereIn('warehouse_id', $accessibleWarehouseIds))
                 ->orderBy('name')
                 ->get(['id', 'name'])
             : collect([$request->user()->only(['id', 'name'])]);
 
-        $assignedWarehouseId = ! $request->user()->isSuperAdmin()
+        $assignedWarehouseId = ! $canViewTeam
             ? $request->user()->warehouse_id
             : null;
-        $warehouses = Warehouse::active()
-            ->when($assignedWarehouseId, fn (Builder $builder) => $builder->whereKey($assignedWarehouseId))
-            ->orderBy('sort_order')
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
+        $warehouses = $canViewTeam
+            ? $this->tenantAccessService->visibleWarehouses($request->user())
+            : Warehouse::active()
+                ->when($assignedWarehouseId, fn (Builder $builder) => $builder->whereKey($assignedWarehouseId))
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->get(['id', 'code', 'name']);
 
         return Inertia::render('Dashboard/CashierShifts/Index', [
             'shifts' => $shifts,
@@ -73,7 +87,7 @@ class CashierShiftController extends Controller
             'activeShift' => $activeShift ? $this->transformShift($activeShift) : null,
             'warehouses' => $warehouses,
             'assignedWarehouseId' => $assignedWarehouseId,
-            'canForceClose' => $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close'),
+            'canForceClose' => $this->tenantAccessService->canManageOtherCashiers($request->user()),
         ]);
     }
 
@@ -83,7 +97,7 @@ class CashierShiftController extends Controller
 
         return Inertia::render('Dashboard/CashierShifts/Show', [
             'cashierShift' => $this->transformShift($cashierShift),
-            'canForceClose' => $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close'),
+            'canForceClose' => $this->tenantAccessService->canManageOtherCashiers($request->user()),
         ]);
     }
 
@@ -94,7 +108,7 @@ class CashierShiftController extends Controller
 
         if ($format === 'a4') {
             abort_unless(
-                $request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close'),
+                $this->tenantAccessService->canManageOtherCashiers($request->user()),
                 403
             );
         }
@@ -304,7 +318,7 @@ class CashierShiftController extends Controller
         $before = $this->shiftAuditPayload($cashierShift);
         $forceClose = $cashierShift->user_id !== $request->user()->id;
 
-        if ($forceClose && ! ($request->user()->isSuperAdmin() || $request->user()->can('cashier-shifts-force-close'))) {
+        if ($forceClose && ! $this->tenantAccessService->canManageOtherCashiers($request->user())) {
             abort(403);
         }
 

@@ -24,9 +24,9 @@ class UserController extends Controller
     {
         // get all users data
         $users = User::query()
-            ->with(['roles', 'warehouse:id,code,name'])
+            ->with(['roles', 'warehouse:id,code,name', 'accessibleWarehouses:id,code,name'])
             ->when(request()->search, fn ($query) => $query->where('name', 'like', '%'.request()->search.'%'))
-            ->select('id', 'warehouse_id', 'name', 'avatar', 'email', 'is_sandbox')
+            ->select('id', 'warehouse_id', 'all_warehouse_access', 'name', 'avatar', 'email', 'is_sandbox')
             ->latest()
             ->paginate(7)
             ->withQueryString();
@@ -74,7 +74,12 @@ class UserController extends Controller
             'avatar' => $avatarPath,
             'warehouse_id' => $request->warehouse_id,
             'is_sandbox' => $request->boolean('is_sandbox'),
+            'all_warehouse_access' => $request->boolean('all_warehouse_access'),
         ]);
+
+        $user->accessibleWarehouses()->sync(
+            $request->boolean('all_warehouse_access') ? [] : $request->input('warehouse_ids', [])
+        );
 
         $user->email_verified_at = $request->boolean('email_verified') ? now() : null;
         $user->save();
@@ -110,7 +115,11 @@ class UserController extends Controller
             ->get();
 
         // load relationship
-        $user->load(['roles' => fn ($query) => $query->select('id', 'name'), 'roles.permissions' => fn ($query) => $query->select('id', 'name')]);
+        $user->load([
+            'roles' => fn ($query) => $query->select('id', 'name'),
+            'roles.permissions' => fn ($query) => $query->select('id', 'name'),
+            'accessibleWarehouses:id,code,name',
+        ]);
 
         // render view
         return Inertia::render('Dashboard/Users/Edit', [
@@ -154,7 +163,12 @@ class UserController extends Controller
             'avatar' => $avatarPath,
             'warehouse_id' => $request->warehouse_id,
             'is_sandbox' => $request->boolean('is_sandbox'),
+            'all_warehouse_access' => $request->boolean('all_warehouse_access'),
         ]);
+
+        $user->accessibleWarehouses()->sync(
+            $request->boolean('all_warehouse_access') ? [] : $request->input('warehouse_ids', [])
+        );
 
         $user->email_verified_at = $request->boolean('email_verified') ? ($user->email_verified_at ?? now()) : null;
         $user->save();
@@ -221,6 +235,8 @@ class UserController extends Controller
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'is_sandbox' => (bool) $user->is_sandbox,
             'warehouse_id' => $user->warehouse_id,
+            'all_warehouse_access' => (bool) $user->all_warehouse_access,
+            'warehouse_ids' => $user->accessibleWarehouses()->pluck('warehouses.id')->map(fn ($id) => (int) $id)->all(),
             'avatar_changed' => $avatarChanged,
             'roles' => array_values($roles),
         ];
