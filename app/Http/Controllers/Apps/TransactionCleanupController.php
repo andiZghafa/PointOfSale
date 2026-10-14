@@ -39,17 +39,19 @@ class TransactionCleanupController extends Controller
     public function index(Request $request): Response
     {
         $validated = $request->validate([
-            'mode' => ['nullable', Rule::in(['exact', 'before'])],
+            'mode' => ['nullable', Rule::in(['exact', 'before', 'invoice'])],
             'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'invoice' => ['nullable', 'string', 'max:100'],
             'preview' => ['nullable', 'boolean'],
         ]);
 
         $mode = $validated['mode'] ?? 'before';
         $date = $validated['date'] ?? now()->toDateString();
+        $invoice = trim($validated['invoice'] ?? '');
         $preview = null;
 
         if ($request->boolean('preview')) {
-            $query = $this->transactionQuery($mode, $date);
+            $query = $this->transactionQuery($mode, $date, $invoice);
             $transactionIds = (clone $query)->select('transactions.id');
 
             $preview = [
@@ -85,7 +87,7 @@ class TransactionCleanupController extends Controller
         }
 
         return Inertia::render('Dashboard/Transactions/Cleanup', [
-            'filters' => compact('mode', 'date'),
+            'filters' => compact('mode', 'date', 'invoice'),
             'preview' => $preview,
             'confirmationText' => self::CONFIRMATION,
         ]);
@@ -94,8 +96,9 @@ class TransactionCleanupController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'mode' => ['required', Rule::in(['exact', 'before'])],
-            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'mode' => ['required', Rule::in(['exact', 'before', 'invoice'])],
+            'date' => ['nullable', 'required_unless:mode,invoice', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'invoice' => ['nullable', 'required_if:mode,invoice', 'string', 'max:100'],
             'expected_count' => ['required', 'integer', 'min:1'],
             'confirmation' => ['required', Rule::in([self::CONFIRMATION])],
         ], [
@@ -104,7 +107,11 @@ class TransactionCleanupController extends Controller
         ]);
 
         $result = DB::transaction(function () use ($validated) {
-            $transactions = $this->transactionQuery($validated['mode'], $validated['date'])
+            $transactions = $this->transactionQuery(
+                $validated['mode'],
+                $validated['date'] ?? null,
+                trim($validated['invoice'] ?? '')
+            )
                 ->lockForUpdate()
                 ->get(['id', 'customer_id', 'cashier_shift_id', 'grand_total']);
 
@@ -126,6 +133,7 @@ class TransactionCleanupController extends Controller
             if ($openShiftCount > 0) {
                 throw ValidationException::withMessages([
                     'date' => 'Rentang ini berisi transaksi dari shift yang masih terbuka. Tutup shift tersebut terlebih dahulu.',
+                    'invoice' => 'Transaksi ini berasal dari shift yang masih terbuka. Tutup shift tersebut terlebih dahulu.',
                 ]);
             }
 
@@ -171,7 +179,8 @@ class TransactionCleanupController extends Controller
             description: $result['count'].' transaksi dihapus melalui halaman pembersihan.',
             before: [
                 'mode' => $validated['mode'],
-                'date' => $validated['date'],
+                'date' => $validated['date'] ?? null,
+                'invoice' => $validated['invoice'] ?? null,
                 ...$result,
             ],
             meta: ['severity' => 'critical'],
@@ -182,10 +191,17 @@ class TransactionCleanupController extends Controller
             ->with('success', $result['count'].' transaksi berhasil dihapus. Stok produk tidak diubah.');
     }
 
-    private function transactionQuery(string $mode, string $date): Builder
+    private function transactionQuery(string $mode, ?string $date, ?string $invoice = null): Builder
     {
-        $boundary = CarbonImmutable::createFromFormat('Y-m-d', $date, config('app.timezone'))->startOfDay();
         $query = Transaction::withSandbox();
+
+        if ($mode === 'invoice') {
+            return filled($invoice)
+                ? $query->where('invoice', trim($invoice))
+                : $query->whereRaw('1 = 0');
+        }
+
+        $boundary = CarbonImmutable::createFromFormat('Y-m-d', $date, config('app.timezone'))->startOfDay();
 
         return $mode === 'exact'
             ? $query->where('created_at', '>=', $boundary)->where('created_at', '<', $boundary->addDay())

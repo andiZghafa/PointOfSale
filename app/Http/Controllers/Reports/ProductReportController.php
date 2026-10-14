@@ -28,21 +28,7 @@ class ProductReportController extends Controller
 
         $baseQuery = $this->buildBaseQuery($request, $filters);
 
-        // Group by product with calculated aggregations
-        $aggregatedQuery = (clone $baseQuery)
-            ->selectRaw('
-                products.id as product_id,
-                products.title as product_name,
-                products.sku as product_sku,
-                categories.name as category_name,
-                SUM(transaction_details.qty) as total_qty,
-                SUM(transaction_details.price + COALESCE(transaction_details.discount_total, 0)) as gross_sales,
-                SUM(COALESCE(transaction_details.discount_total, 0) + CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * COALESCE(transactions.discount, 0) ELSE 0 END) as total_discount,
-                SUM(transaction_details.price - CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * COALESCE(transactions.discount, 0) ELSE 0 END) as net_sales,
-                COUNT(DISTINCT transaction_details.transaction_id) as transactions_count
-            ')
-            ->groupBy('products.id', 'products.title', 'products.sku', 'categories.name')
-            ->orderByDesc('net_sales');
+        $aggregatedQuery = $this->buildAggregatedQuery($baseQuery);
 
         $products = (clone $aggregatedQuery)
             ->paginate(10)
@@ -73,12 +59,18 @@ class ProductReportController extends Controller
             'transactions_count' => (int) $uniqueTrxCount,
         ];
 
+        $accessibleWarehouseIds = $this->tenantAccessService->warehouseIds($request->user());
+
         return Inertia::render('Dashboard/Reports/Products', [
             'products' => $products,
             'summary' => $summary,
             'filters' => $filters,
             'warehouses' => $this->tenantAccessService->visibleWarehouses($request->user()),
             'availableProducts' => Product::select('id', 'title', 'sku')
+                ->when($accessibleWarehouseIds !== null, fn (Builder $query) => $query->whereHas(
+                    'warehouses',
+                    fn (Builder $warehouseQuery) => $warehouseQuery->whereIn('warehouses.id', $accessibleWarehouseIds)
+                ))
                 ->orderBy('title')
                 ->get(),
         ]);
@@ -95,20 +87,9 @@ class ProductReportController extends Controller
             ->implode('-');
         $filename = 'laporan-produk'.($suffix ? '-'.$suffix : '').'.xlsx';
 
-        $query = $this->buildBaseQuery($request, $filters)
-            ->selectRaw('
-                products.id as product_id,
-                products.title as product_name,
-                products.sku as product_sku,
-                categories.name as category_name,
-                SUM(transaction_details.qty) as total_qty,
-                SUM(transaction_details.price + COALESCE(transaction_details.discount_total, 0)) as gross_sales,
-                SUM(COALESCE(transaction_details.discount_total, 0) + CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * COALESCE(transactions.discount, 0) ELSE 0 END) as total_discount,
-                SUM(transaction_details.price - CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * COALESCE(transactions.discount, 0) ELSE 0 END) as net_sales,
-                COUNT(DISTINCT transaction_details.transaction_id) as transactions_count
-            ')
-            ->groupBy('products.id', 'products.title', 'products.sku', 'categories.name')
-            ->orderByDesc('net_sales');
+        $query = $this->buildAggregatedQuery(
+            $this->buildBaseQuery($request, $filters)
+        );
 
         return Excel::download(
             new ProductReportExport($query->get()),
@@ -122,14 +103,24 @@ class ProductReportController extends Controller
     protected function buildBaseQuery(Request $request, array $filters)
     {
         $trxSubtotals = DB::raw('(SELECT transaction_id, SUM(price) as trx_subtotal FROM transaction_details GROUP BY transaction_id) as trx_subtotals');
+        $completedReturnItems = DB::table('sales_return_items')
+            ->join('sales_returns', 'sales_returns.id', '=', 'sales_return_items.sales_return_id')
+            ->select('sales_return_items.transaction_detail_id')
+            ->selectRaw('SUM(sales_return_items.qty_return) as returned_qty')
+            ->where('sales_returns.status', 'completed')
+            ->groupBy('sales_return_items.transaction_detail_id');
+        $remainingQtyExpression = $this->remainingQtyExpression();
 
         $query = TransactionDetail::query()
             ->join('transactions', 'transactions.id', '=', 'transaction_details.transaction_id')
             ->join('products', 'products.id', '=', 'transaction_details.product_id')
             ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
             ->leftJoin($trxSubtotals, 'trx_subtotals.transaction_id', '=', 'transactions.id')
+            ->leftJoinSub($completedReturnItems, 'completed_return_items', fn ($join) => $join
+                ->on('transaction_details.id', '=', 'completed_return_items.transaction_detail_id'))
             ->where('transactions.is_sandbox', false)
-            ->whereNotIn('transactions.payment_status', ['failed', 'cancelled']);
+            ->where('transactions.payment_status', 'paid')
+            ->whereRaw("{$remainingQtyExpression} > 0");
 
         // Scope to user's accessible tenants/warehouses
         $this->tenantAccessService->apply($query, $request->user(), 'transactions.warehouse_id');
@@ -142,6 +133,38 @@ class ProductReportController extends Controller
             ->when(! empty($filters['product_ids']), fn ($q) => $q->whereIn('transaction_details.product_id', $filters['product_ids']));
 
         return $query;
+    }
+
+    /**
+     * Apply the same product-level calculations to the page and Excel export.
+     */
+    protected function buildAggregatedQuery(Builder $query): Builder
+    {
+        $remainingQty = $this->remainingQtyExpression();
+        $remainingRatio = "CASE WHEN transaction_details.qty > 0 THEN (({$remainingQty}) * 1.0 / transaction_details.qty) ELSE 0 END";
+        $transactionDiscount = '(COALESCE(transactions.discount, 0) + COALESCE(transactions.loyalty_discount_total, 0) + COALESCE(transactions.customer_voucher_discount, 0))';
+        $allocatedTransactionDiscount = "CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * {$transactionDiscount} ELSE 0 END";
+
+        return (clone $query)
+            ->selectRaw("
+                products.id as product_id,
+                products.title as product_name,
+                products.sku as product_sku,
+                categories.name as category_name,
+                SUM({$remainingQty}) as total_qty,
+                SUM((transaction_details.price + COALESCE(transaction_details.discount_total, 0)) * ({$remainingRatio})) as gross_sales,
+                SUM((COALESCE(transaction_details.discount_total, 0) + ({$allocatedTransactionDiscount})) * ({$remainingRatio})) as total_discount,
+                SUM((transaction_details.price - ({$allocatedTransactionDiscount})) * ({$remainingRatio})) as net_sales,
+                COUNT(DISTINCT transaction_details.transaction_id) as transactions_count
+            ")
+            ->groupBy('products.id', 'products.title', 'products.sku', 'categories.name')
+            ->orderByDesc('net_sales');
+    }
+
+    protected function remainingQtyExpression(): string
+    {
+        return 'CASE WHEN transaction_details.qty - COALESCE(completed_return_items.returned_qty, 0) > 0 '
+            .'THEN transaction_details.qty - COALESCE(completed_return_items.returned_qty, 0) ELSE 0 END';
     }
 
     /**

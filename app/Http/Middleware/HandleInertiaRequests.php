@@ -155,6 +155,7 @@ class HandleInertiaRequests extends Middleware
         $storeProfile = [
             'name' => 'Toko Anda',
             'logo' => asset('images/logo-apk.png'),
+            'login_logo' => asset('images/logo-apk.png'),
             'logo_white' => asset('assets/logo/injourney-white.png'),
             'address' => '',
             'phone' => '',
@@ -174,9 +175,15 @@ class HandleInertiaRequests extends Middleware
                 $whiteLogo = asset('storage/'.ltrim($whiteLogo, '/'));
             }
 
+            $loginLogo = Setting::get('store_login_logo');
+            if ($loginLogo && ! str_starts_with($loginLogo, 'http') && ! str_starts_with($loginLogo, '/storage')) {
+                $loginLogo = asset('storage/'.ltrim($loginLogo, '/'));
+            }
+
             $storeProfile = [
                 'name' => Setting::get('store_name', 'Toko Anda'),
                 'logo' => $logo ?: asset('images/logo-apk.png'),
+                'login_logo' => $loginLogo ?: asset('images/logo-apk.png'),
                 'logo_white' => $whiteLogo ?: asset('assets/logo/injourney-white.png'),
                 'address' => Setting::get('store_address', ''),
                 'phone' => Setting::get('store_phone', ''),

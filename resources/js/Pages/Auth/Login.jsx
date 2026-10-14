@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, useForm, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import AuthBotGuardFields from "@/Components/AuthBotGuardFields";
 import {
@@ -13,6 +13,8 @@ import { useState } from "react";
 
 export default function Login({ status, canResetPassword, canRegister, botGuard }) {
     const { t } = useTranslation();
+    const { storeProfile } = usePage().props;
+    const loginLogo = storeProfile?.login_logo || "/images/logo-apk.png";
     const honeypotField = botGuard?.honeypot_field || "company_website";
     const tokenField = botGuard?.token_field || "bot_guard_token";
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -49,8 +51,8 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
                                 className="-mb-2 inline-block h-36 w-36"
                             >
                                 <img
-                                    src="/images/logo-apk.png"
-                                    alt="InJourney Point of Sale"
+                                    src={loginLogo}
+                                    alt={`${storeProfile?.name || "IDM"} Point of Sale`}
                                     className="h-full w-full object-contain"
                                 />
                             </Link>

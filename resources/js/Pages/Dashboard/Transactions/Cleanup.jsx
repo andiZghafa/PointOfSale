@@ -54,8 +54,13 @@ export default function Cleanup({ filters, preview, confirmationText }) {
     const { security } = usePage().props;
     const [mode, setMode] = useState(filters.mode);
     const [date, setDate] = useState(filters.date);
+    const [invoice, setInvoice] = useState(filters.invoice || "");
     const previewIsCurrent =
-        preview !== null && mode === filters.mode && date === filters.date;
+        preview !== null &&
+        mode === filters.mode &&
+        (mode === "invoice"
+            ? invoice.trim() === (filters.invoice || "")
+            : date === filters.date);
 
     const {
         data,
@@ -67,6 +72,7 @@ export default function Cleanup({ filters, preview, confirmationText }) {
     } = useForm({
         mode: filters.mode,
         date: filters.date,
+        invoice: filters.invoice || "",
         expected_count: preview?.count || 0,
         confirmation: "",
         _step_up_password: "",
@@ -77,10 +83,11 @@ export default function Cleanup({ filters, preview, confirmationText }) {
             ...current,
             mode: filters.mode,
             date: filters.date,
+            invoice: filters.invoice || "",
             expected_count: preview?.count || 0,
             confirmation: "",
         }));
-    }, [filters.mode, filters.date, preview?.count]);
+    }, [filters.mode, filters.date, filters.invoice, preview?.count]);
 
     const requiresPasswordConfirmation = useMemo(
         () =>
@@ -93,7 +100,12 @@ export default function Cleanup({ filters, preview, confirmationText }) {
         clearErrors();
         router.get(
             route("transactions.cleanup"),
-            { mode, date, preview: 1 },
+            {
+                mode,
+                date: mode === "invoice" ? undefined : date,
+                invoice: mode === "invoice" ? invoice.trim() : undefined,
+                preview: 1,
+            },
             { preserveScroll: true, replace: true }
         );
     };
@@ -116,6 +128,7 @@ export default function Cleanup({ filters, preview, confirmationText }) {
         preview.open_shift_count === 0 &&
         data.confirmation === confirmationText &&
         (!requiresPasswordConfirmation || data._step_up_password.length > 0);
+    const canPreview = mode === "invoice" ? invoice.trim().length > 0 : Boolean(date);
 
     return (
         <>
@@ -127,8 +140,8 @@ export default function Cleanup({ filters, preview, confirmationText }) {
                     Pembersihan Transaksi
                 </h1>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Hapus transaksi testing berdasarkan satu tanggal atau semua
-                    transaksi sebelum tanggal tertentu.
+                    Hapus transaksi testing berdasarkan nomor transaksi, satu
+                    tanggal, atau semua transaksi sebelum tanggal tertentu.
                 </p>
             </div>
 
@@ -159,26 +172,42 @@ export default function Cleanup({ filters, preview, confirmationText }) {
                         >
                             <option value="before">Sebelum tanggal</option>
                             <option value="exact">Tepat pada tanggal</option>
+                            <option value="invoice">Nomor transaksi</option>
                         </select>
                     </label>
 
-                    <label className="flex flex-col gap-2">
-                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                            Tanggal batas
-                        </span>
-                        <input
-                            type="date"
-                            max={new Date().toISOString().slice(0, 10)}
-                            value={date}
-                            onChange={(event) => setDate(event.target.value)}
-                            className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        />
-                    </label>
+                    {mode === "invoice" ? (
+                        <label className="flex flex-col gap-2">
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                                Nomor transaksi
+                            </span>
+                            <input
+                                type="text"
+                                value={invoice}
+                                onChange={(event) => setInvoice(event.target.value)}
+                                placeholder="Contoh: TRX-1H3R6382AK"
+                                className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            />
+                        </label>
+                    ) : (
+                        <label className="flex flex-col gap-2">
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                                Tanggal batas
+                            </span>
+                            <input
+                                type="date"
+                                max={new Date().toISOString().slice(0, 10)}
+                                value={date}
+                                onChange={(event) => setDate(event.target.value)}
+                                className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            />
+                        </label>
+                    )}
 
                     <button
                         type="button"
                         onClick={showPreview}
-                        disabled={!date}
+                        disabled={!canPreview}
                         className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-500 px-5 text-sm font-semibold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <IconCalendarSearch size={18} />
@@ -187,7 +216,9 @@ export default function Cleanup({ filters, preview, confirmationText }) {
                 </div>
 
                 <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                    {mode === "before"
+                    {mode === "invoice"
+                        ? `Hanya transaksi dengan nomor ${invoice.trim() || "-"} yang akan dipilih.`
+                        : mode === "before"
                         ? `Tanggal ${date || "-"} tidak ikut dihapus; hanya transaksi dari hari-hari sebelumnya.`
                         : `Hanya transaksi selama tanggal ${date || "-"} yang dipilih.`}
                 </p>
@@ -320,8 +351,8 @@ export default function Cleanup({ filters, preview, confirmationText }) {
                                 )}
                             </div>
 
-                            {errors.date && (
-                                <p className="mt-3 text-sm text-danger-600">{errors.date}</p>
+                            {(errors.date || errors.invoice) && (
+                                <p className="mt-3 text-sm text-danger-600">{errors.date || errors.invoice}</p>
                             )}
 
                             <button

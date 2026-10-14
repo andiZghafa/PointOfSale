@@ -206,6 +206,18 @@ export function buildSettlementReceipt(settlement, store = {}, width = 48) {
     const shift = settlement?.shift || {};
     const totals = settlement?.totals || {};
     const products = settlement?.products || [];
+    const productGroups = settlement?.product_groups?.length
+        ? settlement.product_groups
+        : products.length
+          ? [
+                {
+                    category_name: "Tanpa Kategori",
+                    qty: products.reduce((sum, product) => sum + Number(product.qty || 0), 0),
+                    total: products.reduce((sum, product) => sum + Number(product.total || 0), 0),
+                    products,
+                },
+            ]
+          : [];
     const payments = settlement?.payment_breakdown || [];
     const paymentLabels = {
         cash: "Tunai",
@@ -231,13 +243,24 @@ export function buildSettlementReceipt(settlement, store = {}, width = 48) {
         line(width, "=")
     );
 
-    if (products.length > 0) {
-        products.forEach((product) => {
-            rows.push(...wrap(product.title || "Produk", width));
+    if (productGroups.length > 0) {
+        productGroups.forEach((group, groupIndex) => {
+            if (groupIndex > 0) rows.push(line(width, "-"));
+            rows.push(center(`[${clean(group.category_name || "Tanpa Kategori").toUpperCase()}]`, width));
+            (group.products || []).forEach((product) => {
+                rows.push(...wrap(product.title || "Produk", width));
+                rows.push(
+                    columns(
+                        `${Number(product.qty || 0)}x`,
+                        money(product.total),
+                        width
+                    )
+                );
+            });
             rows.push(
                 columns(
-                    `${Number(product.qty || 0)}x`,
-                    money(product.total),
+                    `Subtotal (${Number(group.qty || 0)}x)`,
+                    money(group.total),
                     width
                 )
             );

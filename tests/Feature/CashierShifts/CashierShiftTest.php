@@ -248,6 +248,11 @@ class CashierShiftTest extends TestCase
                 ->has('settlement.products', 1)
                 ->where('settlement.products.0.qty', 1)
                 ->where('settlement.products.0.total', 30000)
+                ->has('settlement.product_groups', 1)
+                ->where('settlement.product_groups.0.category_name', 'Shift')
+                ->where('settlement.product_groups.0.qty', 1)
+                ->where('settlement.product_groups.0.total', 30000)
+                ->has('settlement.product_groups.0.products', 1)
                 ->has('settlement.transactions', 2)
                 ->has('settlement.returns', 1));
     }

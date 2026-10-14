@@ -247,42 +247,42 @@ const Products = ({
                         title="Produk Terjual"
                         value={`${formatNumber(summary.products_count)} SKU`}
                         description="Variasi produk"
-                        gradient="from-blue-600 to-blue-700"
+                        gradient="from-primary-800 to-primary-700"
                     />
                     <SummaryCard
                         icon={<IconShoppingBag />}
                         title="Qty Terjual"
                         value={`${formatNumber(summary.total_qty)} Pcs`}
                         description="Total kuantitas item"
-                        gradient="from-indigo-600 to-indigo-700"
+                        gradient="from-primary-700 to-primary-600"
                     />
                     <SummaryCard
                         icon={<IconReceipt2 />}
                         title="Penjualan Kotor"
                         value={formatCurrency(summary.gross_sales)}
                         description="Gross sales"
-                        gradient="from-slate-700 to-slate-800"
+                        gradient="from-primary-600 to-primary-500"
                     />
                     <SummaryCard
                         icon={<IconDiscount2 />}
                         title="Total Diskon"
                         value={formatCurrency(summary.total_discount)}
                         description="Potongan harga produk"
-                        gradient="from-rose-600 to-rose-700"
+                        gradient="from-accent-900 to-accent-700"
                     />
                     <SummaryCard
                         icon={<IconTrendingUp />}
                         title="Penjualan Bersih"
                         value={formatCurrency(summary.net_sales)}
                         description="Net sales produk"
-                        gradient="from-emerald-600 to-emerald-700"
+                        gradient="from-accent-800 to-accent-600"
                     />
                     <SummaryCard
                         icon={<IconReceipt />}
                         title="Jumlah Transaksi"
                         value={`${formatNumber(summary.transactions_count)} Order`}
                         description="Total transaksi terkait"
-                        gradient="from-amber-600 to-amber-700"
+                        gradient="from-accent-700 to-accent-500"
                     />
                 </div>
 

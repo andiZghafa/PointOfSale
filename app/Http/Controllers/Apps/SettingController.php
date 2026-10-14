@@ -59,6 +59,7 @@ class SettingController extends Controller
         $settings = [
             'store_name' => Setting::get('store_name', ''),
             'store_logo' => Setting::get('store_logo', ''),
+            'store_login_logo' => Setting::get('store_login_logo', ''),
             'store_logo_white' => Setting::get('store_logo_white', ''),
             'store_address' => Setting::get('store_address', ''),
             'store_phone' => Setting::get('store_phone', ''),
@@ -88,6 +89,7 @@ class SettingController extends Controller
             'store_website' => 'nullable|string|max:255',
             'store_city' => 'nullable|string|max:255',
             'store_logo' => 'nullable|image|max:2048',
+            'store_login_logo' => 'nullable|image|max:2048',
             'store_logo_white' => 'nullable|image|mimes:png,webp|max:2048',
             'store_npwp' => 'nullable|string|max:20',
             'store_nib' => 'nullable|string|max:30',
@@ -102,12 +104,15 @@ class SettingController extends Controller
             'store_website' => Setting::get('store_website', ''),
             'store_city' => Setting::get('store_city', ''),
             'store_logo_changed' => false,
+            'store_login_logo_changed' => false,
             'store_logo_white_changed' => false,
         ];
 
         $logoPath = Setting::get('store_logo');
+        $loginLogoPath = Setting::get('store_login_logo');
         $whiteLogoPath = Setting::get('store_logo_white');
         $logoChanged = false;
+        $loginLogoChanged = false;
         $whiteLogoChanged = false;
 
         if ($request->file('store_logo')) {
@@ -116,6 +121,14 @@ class SettingController extends Controller
             }
             $logoPath = $request->file('store_logo')->store('store', 'public');
             $logoChanged = true;
+        }
+
+        if ($request->file('store_login_logo')) {
+            if ($loginLogoPath) {
+                Storage::disk('public')->delete($loginLogoPath);
+            }
+            $loginLogoPath = $request->file('store_login_logo')->store('store', 'public');
+            $loginLogoChanged = true;
         }
 
         if ($request->file('store_logo_white')) {
@@ -133,6 +146,7 @@ class SettingController extends Controller
         Setting::set('store_website', $request->store_website, 'Website toko');
         Setting::set('store_city', $request->store_city, 'Kota/Kabupaten toko');
         Setting::set('store_logo', $logoPath, 'Logo toko');
+        Setting::set('store_login_logo', $loginLogoPath, 'Logo khusus halaman login');
         Setting::set('store_logo_white', $whiteLogoPath, 'Logo toko putih untuk latar berwarna');
         Setting::set('store_npwp', $request->store_npwp, 'NPWP Toko');
         Setting::set('store_nib', $request->store_nib, 'NIB Toko');
@@ -152,6 +166,7 @@ class SettingController extends Controller
                 'store_website' => $request->store_website,
                 'store_city' => $request->store_city,
                 'store_logo_changed' => $logoChanged,
+                'store_login_logo_changed' => $loginLogoChanged,
                 'store_logo_white_changed' => $whiteLogoChanged,
                 'store_npwp' => $request->store_npwp ? '***' : null,
                 'tax_default_rate' => $request->tax_default_rate,

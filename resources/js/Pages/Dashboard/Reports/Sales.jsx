@@ -220,7 +220,7 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
             value: formatCurrency(safeSummary.revenue_total),
             description: "Total setelah diskon",
             icon: <IconReceipt2 />,
-            gradient: "from-primary-500 to-primary-700",
+            gradient: "from-primary-800 to-primary-600",
         },
         {
             title: "Total Profit",
@@ -229,21 +229,21 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                 safeSummary.average_order
             )}`,
             icon: <IconCoin />,
-            gradient: "from-success-500 to-success-700",
+            gradient: "from-primary-600 to-primary-500",
         },
         {
             title: "Item Terjual",
             value: safeSummary.items_sold.toLocaleString("id-ID"),
             description: `${safeSummary.orders_count} transaksi`,
             icon: <IconShoppingBag />,
-            gradient: "from-accent-500 to-accent-700",
+            gradient: "from-accent-900 to-accent-700",
         },
         {
             title: "Diskon Diberikan",
             value: formatCurrency(safeSummary.discount_total),
             description: "Akumulasi promo",
             icon: <IconDiscount2 />,
-            gradient: "from-warning-500 to-warning-600",
+            gradient: "from-accent-700 to-accent-500",
         },
     ];
 

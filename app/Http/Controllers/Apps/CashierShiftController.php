@@ -118,7 +118,11 @@ class CashierShiftController extends Controller
         $transactions = $cashierShift->transactions()
             ->withoutGlobalScope(Transaction::SANDBOX_SCOPE)
             ->where('is_sandbox', (bool) $cashierShift->is_sandbox)
-            ->with(['customer:id,name', 'details.product:id,title,sku'])
+            ->with([
+                'customer:id,name',
+                'details.product:id,title,sku,category_id',
+                'details.product.category:id,name',
+            ])
             ->oldest('created_at')
             ->get();
         $returns = $cashierShift->salesReturns()
@@ -158,6 +162,8 @@ class CashierShiftController extends Controller
                             'product_id' => $detail->product_id,
                             'title' => $detail->product?->title ?: 'Produk dihapus',
                             'sku' => $detail->product?->sku,
+                            'category_id' => $detail->product?->category_id,
+                            'category_name' => $detail->product?->category?->name ?: 'Tanpa Kategori',
                             'qty' => $remainingQty,
                             'unit_price' => (int) ($detail->unit_price ?: ($detail->qty > 0 ? round($detail->price / $detail->qty) : 0)),
                             'discount_total' => (int) $detail->discount_total,
@@ -204,11 +210,30 @@ class CashierShiftController extends Controller
                     'product_id' => $first['product_id'],
                     'title' => $first['title'],
                     'sku' => $first['sku'],
+                    'category_id' => $first['category_id'],
+                    'category_name' => $first['category_name'],
                     'qty' => (int) $items->sum('qty'),
                     'total' => (int) $items->sum('total'),
                 ];
             })
             ->sortBy('title')
+            ->values()
+            ->all();
+
+        $productGroups = collect($productSummary)
+            ->groupBy(fn ($product) => (string) ($product['category_id'] ?: 'uncategorized'))
+            ->map(function ($products) {
+                $first = $products->first();
+
+                return [
+                    'category_id' => $first['category_id'],
+                    'category_name' => $first['category_name'],
+                    'qty' => (int) $products->sum('qty'),
+                    'total' => (int) $products->sum('total'),
+                    'products' => $products->values()->all(),
+                ];
+            })
+            ->sortBy('category_name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->all();
 
@@ -246,6 +271,7 @@ class CashierShiftController extends Controller
                 ],
                 'payment_breakdown' => $paymentBreakdown,
                 'products' => $productSummary,
+                'product_groups' => $productGroups,
                 'transactions' => $settlementTransactions->map(fn ($row) => [
                     'id' => $row['transaction']->id,
                     'invoice' => $row['transaction']->invoice,

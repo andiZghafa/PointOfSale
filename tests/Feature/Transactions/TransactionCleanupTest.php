@@ -128,6 +128,39 @@ class TransactionCleanupTest extends TestCase
         $this->assertSame(10000, $shift->cash_difference);
     }
 
+    public function test_cleanup_can_preview_and_delete_one_transaction_by_invoice(): void
+    {
+        $deleted = $this->createTransaction('TRX-SINGLE-DELETE', '2026-09-22 12:00:00', false);
+        $kept = $this->createTransaction('TRX-SINGLE-KEEP', '2026-09-22 13:00:00', false);
+
+        $this->actingAs($this->admin)
+            ->get(route('transactions.cleanup', [
+                'mode' => 'invoice',
+                'invoice' => $deleted->invoice,
+                'preview' => 1,
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/Transactions/Cleanup')
+                ->where('filters.mode', 'invoice')
+                ->where('filters.invoice', $deleted->invoice)
+                ->where('preview.count', 1)
+                ->where('preview.sample.0.invoice', $deleted->invoice));
+
+        $this->actingAs($this->admin)
+            ->withSession($this->recentlyConfirmedSession())
+            ->delete(route('transactions.cleanup.destroy'), [
+                'mode' => 'invoice',
+                'invoice' => $deleted->invoice,
+                'expected_count' => 1,
+                'confirmation' => 'HAPUS TRANSAKSI',
+            ])
+            ->assertRedirect(route('transactions.cleanup'));
+
+        $this->assertDatabaseMissing('transactions', ['id' => $deleted->id]);
+        $this->assertDatabaseHas('transactions', ['id' => $kept->id]);
+    }
+
     public function test_cleanup_is_blocked_when_selected_transaction_has_open_shift(): void
     {
         $shift = CashierShift::create([

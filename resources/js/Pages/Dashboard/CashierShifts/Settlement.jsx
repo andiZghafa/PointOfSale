@@ -42,6 +42,25 @@ const paymentLabels = {
     pay_later: "Bayar Nanti",
 };
 
+const groupedProducts = (settlement) => {
+    if (settlement?.product_groups?.length) {
+        return settlement.product_groups;
+    }
+
+    const products = settlement?.products || [];
+    return products.length
+        ? [
+              {
+                  category_id: null,
+                  category_name: "Tanpa Kategori",
+                  qty: products.reduce((sum, product) => sum + Number(product.qty || 0), 0),
+                  total: products.reduce((sum, product) => sum + Number(product.total || 0), 0),
+                  products,
+              },
+          ]
+        : [];
+};
+
 function SummaryRow({ label, value, strong = false }) {
     return (
         <div
@@ -65,6 +84,8 @@ function A4Settlement({ settlement, storeProfile }) {
         products,
         transactions,
     } = settlement;
+    const productGroups = groupedProducts(settlement);
+    let productNumber = 0;
     const differenceClass =
         Number(shift.cash_difference) === 0
             ? "text-emerald-700"
@@ -219,17 +240,34 @@ function A4Settlement({ settlement, storeProfile }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {products.map((product, index) => (
-                                    <tr
-                                        key={`${product.product_id}-${index}`}
-                                        className="border-t border-slate-200"
+                                {productGroups.map((group, groupIndex) => (
+                                    <React.Fragment
+                                        key={`${group.category_id || "uncategorized"}-${groupIndex}`}
                                     >
-                                        <td className="px-3 py-2">{index + 1}</td>
-                                        <td className="px-3 py-2 font-semibold">{product.title}</td>
-                                        <td className="px-3 py-2">{product.sku || "-"}</td>
-                                        <td className="px-3 py-2 text-center">{product.qty}</td>
-                                        <td className="px-3 py-2 text-right">{currency(product.total)}</td>
-                                    </tr>
+                                        <tr className="border-t border-slate-300 bg-slate-100 font-bold text-slate-800">
+                                            <td colSpan="3" className="px-3 py-2 uppercase">
+                                                {group.category_name || "Tanpa Kategori"}
+                                            </td>
+                                            <td className="px-3 py-2 text-center">{group.qty}</td>
+                                            <td className="px-3 py-2 text-right">{currency(group.total)}</td>
+                                        </tr>
+                                        {group.products.map((product, productIndex) => {
+                                            productNumber += 1;
+
+                                            return (
+                                                <tr
+                                                    key={`${product.product_id}-${productIndex}`}
+                                                    className="border-t border-slate-200"
+                                                >
+                                                    <td className="px-3 py-2">{productNumber}</td>
+                                                    <td className="px-3 py-2 font-semibold">{product.title}</td>
+                                                    <td className="px-3 py-2">{product.sku || "-"}</td>
+                                                    <td className="px-3 py-2 text-center">{product.qty}</td>
+                                                    <td className="px-3 py-2 text-right">{currency(product.total)}</td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </React.Fragment>
                                 ))}
                             </tbody>
                         </table>
@@ -335,6 +373,7 @@ function A4Settlement({ settlement, storeProfile }) {
 
 function Thermal80Settlement({ settlement, storeProfile }) {
     const { shift, totals, payment_breakdown: payments, products } = settlement;
+    const productGroups = groupedProducts(settlement);
     const line = "=".repeat(32);
     const dashLine = "-".repeat(32);
 
@@ -379,13 +418,24 @@ function Thermal80Settlement({ settlement, storeProfile }) {
 
             <pre className="whitespace-pre-wrap">{line}</pre>
             <div className="my-1">
-                {products.length > 0 ? (
-                    products.map((product, index) => (
-                        <div key={`${product.product_id}-${index}`} className="mb-1">
-                            <p className="break-words font-bold">{product.title}</p>
-                            <div className="flex justify-between gap-3">
-                                <span>{product.qty}x</span>
-                                <span>{thermalCurrency(product.total)}</span>
+                {productGroups.length > 0 ? (
+                    productGroups.map((group, groupIndex) => (
+                        <div key={`${group.category_id || "uncategorized"}-${groupIndex}`} className="mb-2">
+                            <p className="border-b border-black pb-0.5 text-center font-black uppercase">
+                                {group.category_name || "Tanpa Kategori"}
+                            </p>
+                            {group.products.map((product, productIndex) => (
+                                <div key={`${product.product_id}-${productIndex}`} className="mt-1">
+                                    <p className="break-words font-bold">{product.title}</p>
+                                    <div className="flex justify-between gap-3">
+                                        <span>{product.qty}x</span>
+                                        <span>{thermalCurrency(product.total)}</span>
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="mt-1 flex justify-between gap-3 border-t border-dashed border-black pt-0.5">
+                                <span>Subtotal ({group.qty}x)</span>
+                                <span>{thermalCurrency(group.total)}</span>
                             </div>
                         </div>
                     ))
