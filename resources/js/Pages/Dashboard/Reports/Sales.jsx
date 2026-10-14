@@ -20,9 +20,9 @@ import {
 } from "@tabler/icons-react";
 
 // Summary Card Component
-const SummaryCard = ({ icon, title, value, description, gradient }) => (
+const SummaryCard = ({ icon, title, value, description, color }) => (
     <div
-        className={`relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br ${gradient} text-white shadow-lg`}
+        className={`relative overflow-hidden rounded-2xl p-5 ${color} text-white shadow-lg`}
     >
         <div className="absolute top-0 right-0 w-24 h-24 opacity-20">
             {React.cloneElement(icon, {
@@ -220,7 +220,7 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
             value: formatCurrency(safeSummary.revenue_total),
             description: "Total setelah diskon",
             icon: <IconReceipt2 />,
-            gradient: "from-primary-800 to-primary-600",
+            color: "bg-primary-500",
         },
         {
             title: "Total Profit",
@@ -229,21 +229,21 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                 safeSummary.average_order
             )}`,
             icon: <IconCoin />,
-            gradient: "from-primary-600 to-primary-500",
+            color: "bg-primary-500",
         },
         {
             title: "Item Terjual",
             value: safeSummary.items_sold.toLocaleString("id-ID"),
             description: `${safeSummary.orders_count} transaksi`,
             icon: <IconShoppingBag />,
-            gradient: "from-accent-900 to-accent-700",
+            color: "bg-[#45c1d1]",
         },
         {
             title: "Diskon Diberikan",
             value: formatCurrency(safeSummary.discount_total),
             description: "Akumulasi promo",
             icon: <IconDiscount2 />,
-            gradient: "from-accent-700 to-accent-500",
+            color: "bg-[#45c1d1]",
         },
     ];
 

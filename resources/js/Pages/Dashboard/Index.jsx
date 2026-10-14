@@ -30,12 +30,12 @@ const formatCurrency = (value = 0) =>
     }).format(value);
 
 // Stat Card Component
-function StatCard({ title, value, subtitle, icon: Icon, gradient, trend }) {
+function StatCard({ title, value, subtitle, icon: Icon, color, trend }) {
     return (
         <div
             className={`
             relative overflow-hidden rounded-2xl p-5
-            bg-gradient-to-br ${gradient}
+            ${color}
             text-white shadow-lg
         `}
         >
@@ -73,12 +73,12 @@ function StatCard({ title, value, subtitle, icon: Icon, gradient, trend }) {
 }
 
 // Target Progress Card Component
-function TargetCard({ title, current, target, icon: Icon, gradient }) {
+function TargetCard({ title, current, target, icon: Icon, color }) {
     const percentage = target > 0 ? Math.min((current / target) * 100, 100) : 0;
     const isAchieved = percentage >= 100;
 
     return (
-        <div className={`relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br ${gradient} text-white shadow-lg`}>
+        <div className={`relative overflow-hidden rounded-2xl p-5 ${color} text-white shadow-lg`}>
             {/* Background Pattern */}
             <div className="absolute top-0 right-0 w-32 h-32 opacity-20">
                 <Icon
@@ -332,14 +332,14 @@ export default function Dashboard({
                         value={formatCurrency(todaySales)}
                         subtitle="Total penjualan hari ini"
                         icon={IconCoin}
-                        gradient="from-primary-800 to-primary-600"
+                        color="bg-primary-500"
                     />
                     <StatCard
                         title="Profit Hari Ini"
                         value={formatCurrency(todayProfit)}
                         subtitle="Profit bersih hari ini"
                         icon={IconTrendingUp}
-                        gradient="from-primary-600 to-primary-500"
+                        color="bg-primary-500"
                         trend="up"
                     />
                     <TargetCard
@@ -347,14 +347,14 @@ export default function Dashboard({
                         current={currentMonthSales}
                         target={monthlyTarget}
                         icon={IconTarget}
-                        gradient="from-accent-900 to-accent-700"
+                        color="bg-[#45c1d1]"
                     />
                     <StatCard
                         title="Transaksi Hari Ini"
                         value={todayTransactions}
                         subtitle="Transaksi"
                         icon={IconClock}
-                        gradient="from-accent-700 to-accent-500"
+                        color="bg-[#45c1d1]"
                     />
                 </div>
 

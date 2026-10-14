@@ -34,6 +34,10 @@ class ProductReportController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $details = $this->buildDetailQuery($baseQuery)
+            ->paginate(15, ['*'], 'detail_page')
+            ->withQueryString();
+
         // Calculate totals across all matching products (for summary cards & footer totals)
         $summaryTotals = DB::query()->fromSub(clone $aggregatedQuery, 'sub')
             ->selectRaw('
@@ -63,6 +67,7 @@ class ProductReportController extends Controller
 
         return Inertia::render('Dashboard/Reports/Products', [
             'products' => $products,
+            'details' => $details,
             'summary' => $summary,
             'filters' => $filters,
             'warehouses' => $this->tenantAccessService->visibleWarehouses($request->user()),
@@ -87,7 +92,7 @@ class ProductReportController extends Controller
             ->implode('-');
         $filename = 'laporan-produk'.($suffix ? '-'.$suffix : '').'.xlsx';
 
-        $query = $this->buildAggregatedQuery(
+        $query = $this->buildDetailQuery(
             $this->buildBaseQuery($request, $filters)
         );
 
@@ -159,6 +164,45 @@ class ProductReportController extends Controller
             ")
             ->groupBy('products.id', 'products.title', 'products.sku', 'categories.name')
             ->orderByDesc('net_sales');
+    }
+
+    /**
+     * Build transaction-level rows for the on-screen detail and Excel export.
+     */
+    protected function buildDetailQuery(Builder $query): Builder
+    {
+        $remainingQty = $this->remainingQtyExpression();
+        $remainingRatio = "CASE WHEN transaction_details.qty > 0 THEN (({$remainingQty}) * 1.0 / transaction_details.qty) ELSE 0 END";
+        $transactionDiscount = '(COALESCE(transactions.discount, 0) + COALESCE(transactions.loyalty_discount_total, 0) + COALESCE(transactions.customer_voucher_discount, 0))';
+        $allocatedTransactionDiscount = "CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * {$transactionDiscount} ELSE 0 END";
+
+        return (clone $query)
+            ->leftJoin('warehouses', 'warehouses.id', '=', 'transactions.warehouse_id')
+            ->selectRaw("
+                transaction_details.id as detail_id,
+                transactions.id as transaction_id,
+                transactions.invoice as transaction_number,
+                transactions.created_at as transaction_date,
+                products.id as product_id,
+                products.title as product_name,
+                products.sku as product_sku,
+                categories.name as category_name,
+                warehouses.id as warehouse_id,
+                warehouses.name as warehouse_name,
+                COALESCE(
+                    NULLIF(transaction_details.unit_price, 0),
+                    CASE WHEN transaction_details.qty > 0
+                        THEN transaction_details.price * 1.0 / transaction_details.qty
+                        ELSE 0
+                    END
+                ) as unit_price,
+                {$remainingQty} as total_qty,
+                (transaction_details.price + COALESCE(transaction_details.discount_total, 0)) * ({$remainingRatio}) as gross_sales,
+                (COALESCE(transaction_details.discount_total, 0) + ({$allocatedTransactionDiscount})) * ({$remainingRatio}) as total_discount,
+                (transaction_details.price - ({$allocatedTransactionDiscount})) * ({$remainingRatio}) as net_sales
+            ")
+            ->orderByDesc('transactions.created_at')
+            ->orderByDesc('transaction_details.id');
     }
 
     protected function remainingQtyExpression(): string

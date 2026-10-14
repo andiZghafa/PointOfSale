@@ -81,7 +81,6 @@ function A4Settlement({ settlement, storeProfile }) {
         shift,
         totals,
         payment_breakdown: payments,
-        products,
         transactions,
     } = settlement;
     const productGroups = groupedProducts(settlement);
@@ -223,7 +222,7 @@ function A4Settlement({ settlement, storeProfile }) {
                 </div>
             </section>
 
-            {products.length > 0 && (
+            {productGroups.length > 0 && (
                 <section className="mb-7">
                     <h3 className="mb-3 text-sm font-extrabold uppercase tracking-wide">
                         Produk Terjual ({totals.items_qty} item)
@@ -372,7 +371,7 @@ function A4Settlement({ settlement, storeProfile }) {
 }
 
 function Thermal80Settlement({ settlement, storeProfile }) {
-    const { shift, totals, payment_breakdown: payments, products } = settlement;
+    const { shift, totals, payment_breakdown: payments } = settlement;
     const productGroups = groupedProducts(settlement);
     const line = "=".repeat(32);
     const dashLine = "-".repeat(32);

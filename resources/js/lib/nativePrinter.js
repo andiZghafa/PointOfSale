@@ -246,7 +246,10 @@ export function buildSettlementReceipt(settlement, store = {}, width = 48) {
     if (productGroups.length > 0) {
         productGroups.forEach((group, groupIndex) => {
             if (groupIndex > 0) rows.push(line(width, "-"));
-            rows.push(center(`[${clean(group.category_name || "Tanpa Kategori").toUpperCase()}]`, width));
+            rows.push(
+                ...wrap(`[${clean(group.category_name || "Tanpa Kategori").toUpperCase()}]`, width)
+                    .map((category) => center(category, width))
+            );
             (group.products || []).forEach((product) => {
                 rows.push(...wrap(product.title || "Produk", width));
                 rows.push(

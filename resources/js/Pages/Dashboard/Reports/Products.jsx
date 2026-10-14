@@ -19,9 +19,9 @@ import {
 } from "@tabler/icons-react";
 
 // Summary Card Component
-const SummaryCard = ({ icon, title, value, description, gradient }) => (
+const SummaryCard = ({ icon, title, value, description, color }) => (
     <div
-        className={`relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br ${gradient} text-white shadow-lg`}
+        className={`relative overflow-hidden rounded-2xl p-5 ${color} text-white shadow-lg`}
     >
         <div className="absolute top-0 right-0 w-24 h-24 opacity-20">
             {React.cloneElement(icon, {
@@ -60,6 +60,23 @@ const formatCurrency = (value = 0) =>
 const formatNumber = (value = 0) =>
     new Intl.NumberFormat("id-ID").format(value);
 
+const formatTransactionDate = (value) => {
+    if (!value) return "-";
+
+    const normalized = /(Z|[+-]\d{2}:\d{2})$/.test(value)
+        ? value
+        : `${String(value).replace(" ", "T")}Z`;
+    const date = new Date(normalized);
+
+    if (Number.isNaN(date.getTime())) return value;
+
+    return new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Jakarta",
+    }).format(date);
+};
+
 const castFilterString = (value) =>
     typeof value === "number" ? String(value) : value ?? "";
 
@@ -71,6 +88,7 @@ const castFilterArray = (value) => {
 
 const Products = ({
     products,
+    details,
     summary,
     filters,
     warehouses = [],
@@ -195,6 +213,10 @@ const Products = ({
     const paginationLinks = products?.links || [];
     const currentPage = products?.current_page || 1;
     const perPage = products?.per_page || 10;
+    const detailRows = details?.data || [];
+    const detailPaginationLinks = details?.links || [];
+    const detailCurrentPage = details?.current_page || 1;
+    const detailPerPage = details?.per_page || 15;
 
     return (
         <>
@@ -247,42 +269,42 @@ const Products = ({
                         title="Produk Terjual"
                         value={`${formatNumber(summary.products_count)} SKU`}
                         description="Variasi produk"
-                        gradient="from-primary-800 to-primary-700"
+                        color="bg-primary-500"
                     />
                     <SummaryCard
                         icon={<IconShoppingBag />}
                         title="Qty Terjual"
                         value={`${formatNumber(summary.total_qty)} Pcs`}
                         description="Total kuantitas item"
-                        gradient="from-primary-700 to-primary-600"
+                        color="bg-primary-500"
                     />
                     <SummaryCard
                         icon={<IconReceipt2 />}
                         title="Penjualan Kotor"
                         value={formatCurrency(summary.gross_sales)}
                         description="Gross sales"
-                        gradient="from-primary-600 to-primary-500"
+                        color="bg-primary-500"
                     />
                     <SummaryCard
                         icon={<IconDiscount2 />}
                         title="Total Diskon"
                         value={formatCurrency(summary.total_discount)}
                         description="Potongan harga produk"
-                        gradient="from-accent-900 to-accent-700"
+                        color="bg-[#45c1d1]"
                     />
                     <SummaryCard
                         icon={<IconTrendingUp />}
                         title="Penjualan Bersih"
                         value={formatCurrency(summary.net_sales)}
                         description="Net sales produk"
-                        gradient="from-accent-800 to-accent-600"
+                        color="bg-[#45c1d1]"
                     />
                     <SummaryCard
                         icon={<IconReceipt />}
                         title="Jumlah Transaksi"
                         value={`${formatNumber(summary.transactions_count)} Order`}
                         description="Total transaksi terkait"
-                        gradient="from-accent-700 to-accent-500"
+                        color="bg-[#45c1d1]"
                     />
                 </div>
 
@@ -366,7 +388,16 @@ const Products = ({
                     </div>
                 )}
 
-                {/* Table */}
+                <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                        Ringkasan per Produk
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        Akumulasi penjualan berdasarkan produk sesuai filter aktif.
+                    </p>
+                </div>
+
+                {/* Product summary table */}
                 {rows.length > 0 ? (
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
                         <div className="overflow-x-auto">
@@ -502,6 +533,94 @@ const Products = ({
 
                 {paginationLinks.length > 3 && (
                     <Pagination links={paginationLinks} />
+                )}
+
+                <div className="pt-2">
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                        Detail Transaksi Produk
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        Rincian nomor dan tanggal transaksi, kategori produk, serta tenant tempat penjualan.
+                    </p>
+                </div>
+
+                {detailRows.length > 0 ? (
+                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[1280px]">
+                                <thead>
+                                    <tr className="border-b border-slate-100 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/40">
+                                        <th className="px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">No</th>
+                                        <th className="px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Nomor Transaksi</th>
+                                        <th className="px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tanggal Transaksi</th>
+                                        <th className="px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Produk</th>
+                                        <th className="px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Kategori</th>
+                                        <th className="px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tenant / Warehouse</th>
+                                        <th className="px-4 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Harga Satuan</th>
+                                        <th className="px-4 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Qty</th>
+                                        <th className="px-4 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Gross</th>
+                                        <th className="px-4 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Diskon</th>
+                                        <th className="px-4 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Net</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {detailRows.map((item, i) => (
+                                        <tr
+                                            key={item.detail_id}
+                                            className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
+                                        >
+                                            <td className="px-4 py-3.5 text-sm text-slate-500 dark:text-slate-400">
+                                                {i + 1 + (detailCurrentPage - 1) * detailPerPage}
+                                            </td>
+                                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                                {item.transaction_number || "-"}
+                                            </td>
+                                            <td className="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600 dark:text-slate-400">
+                                                {formatTransactionDate(item.transaction_date)}
+                                            </td>
+                                            <td className="px-4 py-3.5">
+                                                <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.product_name}</p>
+                                                <p className="mt-0.5 font-mono text-xs text-slate-400">{item.product_sku || "-"}</p>
+                                            </td>
+                                            <td className="px-4 py-3.5 text-sm text-slate-600 dark:text-slate-400">
+                                                <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                    {item.category_name || "Tanpa Kategori"}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3.5 text-sm text-slate-600 dark:text-slate-400">
+                                                {item.warehouse_name || "Tanpa Tenant"}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-medium text-slate-700 dark:text-slate-300">
+                                                {formatCurrency(item.unit_price)}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-center text-sm font-semibold text-primary-700 dark:text-primary-300">
+                                                {formatNumber(item.total_qty)}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right text-sm text-slate-700 dark:text-slate-300">
+                                                {formatCurrency(item.gross_sales)}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right text-sm text-rose-600 dark:text-rose-400">
+                                                {Number(item.total_discount || 0) > 0
+                                                    ? `-${formatCurrency(item.total_discount)}`
+                                                    : "Rp 0"}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-bold text-slate-900 dark:text-white">
+                                                {formatCurrency(item.net_sales)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="rounded-2xl border border-slate-200 bg-white py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                        Tidak ada detail transaksi produk sesuai filter yang dipilih.
+                    </div>
+                )}
+
+                {detailPaginationLinks.length > 3 && (
+                    <Pagination links={detailPaginationLinks} />
                 )}
             </div>
         </>
