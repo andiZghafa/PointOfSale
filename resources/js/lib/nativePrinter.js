@@ -127,7 +127,13 @@ export function buildTransactionReceipt(transaction, store = {}, width = 48) {
     rows.push(line(width));
     rows.push(columns("Subtotal", money(subtotal), width));
     if (promoDiscount > 0) rows.push(columns("Promo", `-${money(promoDiscount)}`, width));
-    if (manualDiscount > 0) rows.push(columns("Diskon", `-${money(manualDiscount)}`, width));
+    if (manualDiscount > 0) {
+        const discountLabel =
+            transaction?.discount_type === "percent"
+                ? `Diskon (${Number(transaction?.discount_value || 0)}%)`
+                : "Diskon";
+        rows.push(columns(discountLabel, `-${money(manualDiscount)}`, width));
+    }
     if (voucherDiscount > 0) rows.push(columns("Voucher", `-${money(voucherDiscount)}`, width));
     if (loyaltyDiscount > 0) rows.push(columns("Redeem Poin", `-${money(loyaltyDiscount)}`, width));
     if (tax > 0) rows.push(columns(`PPN ${Number(transaction?.tax_rate || 0)}%`, money(tax), width));

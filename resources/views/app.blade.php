@@ -18,9 +18,27 @@
     <meta name="twitter:title" content="Dikasir — Sistem Kasir Open Source untuk UMKM">
     <meta name="twitter:description" content="POS gratis & open source: multi-warehouse, PPN, loyalty & CRM, WhatsApp gateway, offline mode.">
     <meta name="twitter:image" content="{{ config('app.url') }}/images/og-image.png">
+    <link rel="icon" type="image/png" href="/images/logo-apk.png">
+    <link rel="apple-touch-icon" href="/images/logo-apk.png">
     <link rel="manifest" href="/manifest.json">
 
     <title data-inertia>{{ config('app.name', 'Laravel') }}</title>
+
+    <!-- Early UI Scale Restoration (prevents flash) -->
+    <script>
+        (function() {
+            try {
+                var storedScale = localStorage.getItem('ui_scale');
+                if (storedScale) {
+                    var scaleNum = parseInt(storedScale, 10);
+                    if (!isNaN(scaleNum) && scaleNum >= 50 && scaleNum <= 200) {
+                        document.documentElement.style.setProperty('--ui-scale', scaleNum + '%');
+                        document.documentElement.style.fontSize = scaleNum + '%';
+                    }
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     <!-- Fonts - Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,12 +53,27 @@
     @vite('resources/js/app.jsx')
     @inertiaHead
     <style>
+        :root {
+            --ui-scale: 100%;
+        }
+
+        html {
+            font-size: var(--ui-scale, 100%);
+        }
+
         body.dark {
             background-color: rgb(2 6 23);
         }
 
         body.light {
             background-color: rgb(248 250 252);
+        }
+
+        @media print {
+            html {
+                font-size: 16px !important;
+                zoom: 1 !important;
+            }
         }
     </style>
 </head>

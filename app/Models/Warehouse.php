@@ -18,6 +18,9 @@ class Warehouse extends Model
         'phone',
         'is_active',
         'sort_order',
+        'receipt_paper_size',
+        'kitchen_receipt_enabled',
+        'allowed_discount_types',
     ];
 
     protected function casts(): array
@@ -25,6 +28,7 @@ class Warehouse extends Model
         return [
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'kitchen_receipt_enabled' => 'boolean',
         ];
     }
 

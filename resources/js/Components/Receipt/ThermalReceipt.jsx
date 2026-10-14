@@ -17,7 +17,9 @@ export default function ThermalReceipt({
     storePhone = "",
     storeEmail = "",
     storeWebsite = "",
+    paperSize = "80mm",
 }) {
+    const is58mm = paperSize === "58mm";
     const formatPrice = (price = 0) => {
         return "Rp " + Number(price || 0).toLocaleString("id-ID");
     };
@@ -68,8 +70,9 @@ export default function ThermalReceipt({
     const paidAmount = paymentMethod === "TUNAI" ? cash : total;
 
     // Line separator
-    const line = "=".repeat(32);
-    const dashLine = "-".repeat(32);
+    const lineChars = is58mm ? 32 : 44;
+    const line = "=".repeat(lineChars);
+    const dashLine = "-".repeat(lineChars);
 
     const SimpleBarcode = ({ value }) => {
         const bars = (value || "").split("").map((char, idx) => {
@@ -93,12 +96,12 @@ export default function ThermalReceipt({
     return (
         <div
             className="thermal-receipt font-mono text-sm leading-tight font-bold"
-            style={{ width: "80mm", padding: "2mm" }}
+            style={{ width: is58mm ? "58mm" : "80mm", padding: "2mm" }}
         >
             {/* Logo */}
             <div className="flex justify-center mb-2">
                 <img 
-                    src="/images/idm-putih.jpeg" 
+                    src="/images/logo-apk.png" 
                     alt="Logo" 
                     className="h-12 object-contain grayscale"
                 />
@@ -190,7 +193,11 @@ export default function ThermalReceipt({
                 )}
                 {discount > 0 && (
                     <div className="flex justify-between">
-                        <span>Diskon Manual</span>
+                        <span>
+                            {transaction?.discount_type === "percent"
+                                ? `Diskon (${Number(transaction?.discount_value || 0)}%)`
+                                : "Diskon Manual"}
+                        </span>
                         <span>-{formatPrice(discount)}</span>
                     </div>
                 )}

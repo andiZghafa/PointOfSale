@@ -47,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'registration.enabled' => EnsurePublicRegistrationEnabled::class,
             'bot.guard' => EnsureBotGuard::class,
             'step_up' => EnsureRecentPasswordConfirmation::class,
+            'kasir_only' => \App\Http\Middleware\EnsureKasirRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

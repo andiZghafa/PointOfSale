@@ -7,8 +7,9 @@ use App\Models\Transaction;
 
 class ThermalPrintService
 {
-    public function generateReceiptText(Transaction $transaction, string $paperSize = '80mm'): string
+    public function generateReceiptText(Transaction $transaction, ?string $paperSize = null): string
     {
+        $paperSize = $paperSize ?? $transaction->warehouse?->receipt_paper_size ?? Setting::get('printer_paper_size', '80mm');
         $storeName = Setting::get('store_name', 'Toko Anda');
         $storeAddress = Setting::get('store_address', '');
         $storePhone = Setting::get('store_phone', '');
@@ -42,7 +43,11 @@ class ThermalPrintService
         $subtotal = ($transaction->grand_total ?? 0) + ($transaction->discount ?? 0) - ($transaction->shipping_cost ?? 0) - ($transaction->tax_total ?? 0);
         $lines[] = $this->leftRight('Subtotal', number_format($subtotal, 0, ',', '.'), $maxWidth);
         if (($transaction->discount ?? 0) > 0) {
-            $lines[] = $this->leftRight('Diskon', '-'.number_format((int) $transaction->discount, 0, ',', '.'), $maxWidth);
+            $discountLabel = 'Diskon';
+            if ($transaction->discount_type === 'percent' && (float) $transaction->discount_value > 0) {
+                $discountLabel = 'Diskon ('.rtrim(rtrim((string) $transaction->discount_value, '0'), '.').'%)';
+            }
+            $lines[] = $this->leftRight($discountLabel, '-'.number_format((int) $transaction->discount, 0, ',', '.'), $maxWidth);
         }
         if (($transaction->tax_total ?? 0) > 0) {
             $lines[] = $this->leftRight('PPN', number_format((int) $transaction->tax_total, 0, ',', '.'), $maxWidth);
@@ -74,9 +79,10 @@ class ThermalPrintService
 
     public function generateReceiptHtml(Transaction $transaction): string
     {
-        $text = $this->generateReceiptText($transaction, '80mm');
+        $paperSize = $transaction->warehouse?->receipt_paper_size ?? Setting::get('printer_paper_size', '80mm');
+        $text = $this->generateReceiptText($transaction, $paperSize);
 
-        return '<pre style="font-family:monospace;font-size:10px;line-height:1.15;width:80mm;margin:0;padding:2mm;">'.e($text).'</pre>';
+        return '<pre style="font-family:monospace;font-size:10px;line-height:1.15;width:'.$paperSize.';margin:0;padding:2mm;">'.e($text).'</pre>';
     }
 
     private function center(string $text, int $width): string

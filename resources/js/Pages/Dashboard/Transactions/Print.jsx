@@ -24,7 +24,7 @@ const hasKitchenItems = (transaction) =>
         return Number(item.kitchen_print_qty) > 0;
     });
 
-function ReceiptBatch({ transaction, store, printPhase }) {
+function ReceiptBatch({ transaction, store, printPhase, paperSize }) {
     return (
         <div className="receipt-print-batch">
             {printPhase === "transaction" ? (
@@ -36,6 +36,7 @@ function ReceiptBatch({ transaction, store, printPhase }) {
                         storePhone={store.phone}
                         storeEmail={store.email}
                         storeWebsite={store.website}
+                        paperSize={paperSize}
                     />
                 </section>
             ) : (
@@ -47,10 +48,23 @@ function ReceiptBatch({ transaction, store, printPhase }) {
     );
 }
 
-export default function Print({ transaction, autoPrint = false, canReprint = false }) {
+export default function Print({
+    transaction,
+    autoPrint = false,
+    canReprint = false,
+    tenantSettings = {},
+}) {
     const { storeProfile } = usePage().props;
+    const paperSize =
+        tenantSettings?.receipt_paper_size ||
+        transaction?.warehouse?.receipt_paper_size ||
+        "80mm";
+    const kitchenEnabled =
+        tenantSettings?.kitchen_receipt_enabled ??
+        transaction?.warehouse?.kitchen_receipt_enabled ??
+        true;
     const printStarted = useRef(false);
-    const printKitchen = hasKitchenItems(transaction);
+    const printKitchen = kitchenEnabled && hasKitchenItems(transaction);
     const nativePrinter = isNativePrinterAvailable();
     const [printPhase, setPrintPhase] = useState("transaction");
     const [printError, setPrintError] = useState("");
@@ -93,17 +107,20 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
             if (nativePrinter) {
                 const runNativePrint = async () => {
                     try {
+                        const cols = paperSize === "58mm" ? 32 : 48;
                         printPhaseRef.current = "transaction";
                         setPrintPhase("transaction");
                         await printNativeText(
-                            buildTransactionReceipt(transaction, store, 48)
+                            buildTransactionReceipt(transaction, store, cols)
                         );
 
-                        const kitchen = buildKitchenReceipt(transaction, 32);
-                        if (kitchen.hasItems) {
-                            printPhaseRef.current = "kitchen";
-                            setPrintPhase("kitchen");
-                            await printNativeText(kitchen.text);
+                        if (kitchenEnabled) {
+                            const kitchen = buildKitchenReceipt(transaction, 32);
+                            if (kitchen.hasItems) {
+                                printPhaseRef.current = "kitchen";
+                                setPrintPhase("kitchen");
+                                await printNativeText(kitchen.text);
+                            }
                         }
 
                         if (returnToCashierRef.current) {
@@ -128,7 +145,7 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
 
             printCurrentPhase("transaction");
         },
-        [nativePrinter, printCurrentPhase, store, transaction]
+        [kitchenEnabled, nativePrinter, paperSize, printCurrentPhase, store, transaction]
     );
 
     useEffect(() => {
@@ -175,12 +192,12 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                 .receipt-print-batch { display: none; }
 
                 @media print {
-                    @page { size: ${printPhase === "kitchen" ? "58mm" : "80mm"} auto; margin: 0; }
+                    @page { size: ${printPhase === "kitchen" ? "58mm" : paperSize} auto; margin: 0; }
                     html, body { margin: 0 !important; padding: 0 !important; background: white !important; }
                     .receipt-screen { display: none !important; }
-                    .receipt-print-batch { display: block !important; width: ${printPhase === "kitchen" ? "58mm" : "80mm"}; }
+                    .receipt-print-batch { display: block !important; width: ${printPhase === "kitchen" ? "58mm" : paperSize}; }
                     .receipt-print-page {
-                        width: ${printPhase === "kitchen" ? "58mm" : "80mm"};
+                        width: ${printPhase === "kitchen" ? "58mm" : paperSize};
                         min-height: 1px;
                     }
                     .receipt-kitchen-page { display: flex; justify-content: flex-start; }
@@ -265,6 +282,7 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                                         storePhone={store.phone}
                                         storeEmail={store.email}
                                         storeWebsite={store.website}
+                                        paperSize={paperSize}
                                     />
                                 </div>
                             </section>
@@ -288,6 +306,7 @@ export default function Print({ transaction, autoPrint = false, canReprint = fal
                 transaction={transaction}
                 store={store}
                 printPhase={printPhase}
+                paperSize={paperSize}
             />
         </>
     );

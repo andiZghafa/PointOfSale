@@ -29,6 +29,8 @@ export default function Warehouses({ warehouses = [] }) {
         phone: "",
         is_active: true,
         sort_order: 0,
+        receipt_paper_size: "58mm",
+        kitchen_receipt_enabled: false,
     });
     const [errors, setErrors] = useState({});
 
@@ -38,7 +40,17 @@ export default function Warehouses({ warehouses = [] }) {
     }, [flash]);
 
     const resetForm = () => {
-        setForm({ code: "", name: "", type: "branch", address: "", phone: "", is_active: true, sort_order: 0 });
+        setForm({
+            code: "",
+            name: "",
+            type: "branch",
+            address: "",
+            phone: "",
+            is_active: true,
+            sort_order: 0,
+            receipt_paper_size: "58mm",
+            kitchen_receipt_enabled: false,
+        });
         setErrors({});
         setEditing(null);
         setShowForm(false);
@@ -54,6 +66,8 @@ export default function Warehouses({ warehouses = [] }) {
             phone: w.phone || "",
             is_active: w.is_active,
             sort_order: w.sort_order,
+            receipt_paper_size: w.receipt_paper_size || "58mm",
+            kitchen_receipt_enabled: Boolean(w.kitchen_receipt_enabled),
         });
         setErrors({});
         setShowForm(true);
@@ -134,13 +148,21 @@ export default function Warehouses({ warehouses = [] }) {
                                         <IconBuildingWarehouse size={22} className="text-slate-500" />
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2 flex-wrap">
                                             <p className="font-semibold text-slate-800 dark:text-white truncate">
                                                 {w.name}
                                             </p>
                                             <span className={`px-2 py-0.5 rounded-lg text-xs font-medium ${typeColor(w.type)}`}>
                                                 {typeLabel(w.type)}
                                             </span>
+                                            <span className="px-2 py-0.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                Struk: {w.receipt_paper_size || "58mm"}
+                                            </span>
+                                            {Boolean(w.kitchen_receipt_enabled) && (
+                                                <span className="px-2 py-0.5 rounded-lg text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                                                    Struk Dapur
+                                                </span>
+                                            )}
                                         </div>
                                         <p className="text-sm text-slate-500 dark:text-slate-400">
                                             {w.code}
@@ -263,6 +285,45 @@ export default function Warehouses({ warehouses = [] }) {
                                     </div>
                                 </div>
                             </div>
+
+                            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                                <h4 className="text-sm font-semibold text-slate-800 dark:text-white mb-3">
+                                    Pengaturan Struk
+                                </h4>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                                            Ukuran Kertas Struk
+                                        </label>
+                                        <select
+                                            value={form.receipt_paper_size}
+                                            onChange={(e) => setForm({ ...form, receipt_paper_size: e.target.value })}
+                                            className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                                        >
+                                            <option value="58mm">58mm (Thermal Standar)</option>
+                                            <option value="80mm">80mm (Thermal Lebar)</option>
+                                        </select>
+                                        {errors.receipt_paper_size && (
+                                            <p className="text-xs text-danger-500 mt-1">{errors.receipt_paper_size}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center pt-2 md:pt-6">
+                                        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.kitchen_receipt_enabled}
+                                                onChange={(e) => setForm({ ...form, kitchen_receipt_enabled: e.target.checked })}
+                                                className="rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 w-4 h-4"
+                                            />
+                                            Cetak struk dapur
+                                        </label>
+                                        {errors.kitchen_receipt_enabled && (
+                                            <p className="text-xs text-danger-500 mt-1">{errors.kitchen_receipt_enabled}</p>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
                             <div className="flex items-center gap-3">
                                 <button
                                     type="submit"

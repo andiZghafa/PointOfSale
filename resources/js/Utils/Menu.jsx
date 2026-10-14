@@ -49,6 +49,13 @@ import React from "react";
 export default function Menu() {
     const { t } = useTranslation();
     const { url } = usePage();
+    const { auth } = usePage().props;
+    const isCashierOnly =
+        Boolean(
+            auth?.roles?.some((r) =>
+                ["cashier", "kasir"].includes(String(r).toLowerCase())
+            )
+        ) && !auth?.super;
     // Set true when the extended operational modules are ready to be shown again.
     const showExtendedModules = false;
     // Set true to restore the optional menu items temporarily hidden for this rollout.
@@ -324,6 +331,13 @@ export default function Menu() {
                     href: route("reports.sales.index"),
                     active: url.startsWith("/dashboard/reports/sales"),
                     icon: <IconChartArrowsVertical size={20} strokeWidth={1.5} />,
+                    permissions: hasAnyPermission(["reports-access"]),
+                },
+                {
+                    title: t("sidebar.items.productReport", "Laporan Produk"),
+                    href: route("reports.products.index"),
+                    active: url.startsWith("/dashboard/reports/products"),
+                    icon: <IconCategory size={20} strokeWidth={1.5} />,
                     permissions: hasAnyPermission(["reports-access"]),
                 },
                 {

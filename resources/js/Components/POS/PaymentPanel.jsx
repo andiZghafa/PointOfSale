@@ -105,6 +105,8 @@ export default function PaymentPanel({
     loyaltyDiscount = 0,
     discount = 0,
     taxTotal = 0,
+    discountType = "rupiah",
+    onDiscountTypeChange,
     discountInput = "",
     onDiscountChange,
     redeemPointsInput = "",
@@ -286,24 +288,69 @@ export default function PaymentPanel({
 
                 {/* Discount Input */}
                 <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        Diskon (Rp)
-                    </label>
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        value={discountInput}
-                        onChange={(e) =>
-                            onDiscountChange(
-                                e.target.value.replace(/[^\d]/g, "")
-                            )
-                        }
-                        placeholder="0"
-                        className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700
-                            bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200
-                            focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500
-                            transition-all text-base"
-                    />
+                    <div className="flex items-center justify-between mb-2">
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                            Diskon
+                        </label>
+                        {onDiscountTypeChange && (
+                            <div className="flex items-center rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                                <button
+                                    type="button"
+                                    onClick={() => onDiscountTypeChange("rupiah")}
+                                    className={`px-2.5 py-0.5 text-xs font-semibold rounded-md transition-all ${
+                                        discountType === "rupiah"
+                                            ? "bg-white text-primary-600 shadow-sm dark:bg-slate-700 dark:text-white"
+                                            : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                                    }`}
+                                >
+                                    Rp
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onDiscountTypeChange("percent")}
+                                    className={`px-2.5 py-0.5 text-xs font-semibold rounded-md transition-all ${
+                                        discountType === "percent"
+                                            ? "bg-white text-primary-600 shadow-sm dark:bg-slate-700 dark:text-white"
+                                            : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                                    }`}
+                                >
+                                    %
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    <div className="relative">
+                        {discountType === "rupiah" ? (
+                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
+                                Rp
+                            </span>
+                        ) : (
+                            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">
+                                %
+                            </span>
+                        )}
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            value={discountInput}
+                            onChange={(e) => {
+                                const raw = e.target.value.replace(/[^\d]/g, "");
+                                if (discountType === "percent") {
+                                    const num = Number(raw);
+                                    onDiscountChange(raw === "" ? "" : String(Math.min(100, num)));
+                                } else {
+                                    onDiscountChange(raw);
+                                }
+                            }}
+                            placeholder={discountType === "percent" ? "0 - 100" : "0"}
+                            className={`w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700
+                                bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200
+                                focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500
+                                transition-all text-base ${
+                                    discountType === "rupiah" ? "pl-11 pr-4" : "pl-4 pr-11"
+                                }`}
+                        />
+                    </div>
                 </div>
 
                 {/* Payment Method */}

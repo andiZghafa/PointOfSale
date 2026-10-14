@@ -46,6 +46,7 @@ export default function Index({
     products = [],
     categories = [],
     initialPricingPreview = { items: [], summary: {} },
+    tenantSettings = {},
 }) {
     const {
         auth,
@@ -58,6 +59,11 @@ export default function Index({
     const canOpenShift = can("cashier-shifts-open");
 
     // State
+    const allowedDiscountTypes = tenantSettings?.allowed_discount_types || "both";
+    const [discountType, setDiscountType] = useState(() => {
+        if (allowedDiscountTypes === "percent") return "percent";
+        return "rupiah";
+    });
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCategory, setSelectedCategory] = useState(null);
     const [isSearching, setIsSearching] = useState(false);
@@ -130,13 +136,30 @@ export default function Index({
     const LowStockAlerts = () => null;
 
     // Calculations
-    const discount = useMemo(
-        () => Math.max(0, Number(discountInput) || 0),
-        [discountInput]
-    );
+    const manualDiscountValue = useMemo(() => {
+        const val = Number(discountInput) || 0;
+        if (discountType === "percent") {
+            return Math.min(100, Math.max(0, val));
+        }
+        return Math.max(0, val);
+    }, [discountInput, discountType]);
+
     const baseSubtotal = useMemo(
         () => Number(pricingPreview?.summary?.base_subtotal ?? carts_total ?? 0),
         [pricingPreview, carts_total]
+    );
+
+    const calculatedDiscount = useMemo(() => {
+        if (manualDiscountValue <= 0) return 0;
+        if (discountType === "percent") {
+            return Math.round((baseSubtotal * manualDiscountValue) / 100);
+        }
+        return Math.min(baseSubtotal, manualDiscountValue);
+    }, [discountType, manualDiscountValue, baseSubtotal]);
+
+    const discount = useMemo(
+        () => Number(pricingPreview?.summary?.manual_discount_total ?? calculatedDiscount),
+        [pricingPreview, calculatedDiscount]
     );
     const promoDiscount = useMemo(
         () => Number(pricingPreview?.summary?.promo_discount_total ?? 0),
@@ -201,7 +224,9 @@ export default function Index({
 
         axios
             .post(route("transactions.pricing-preview"), {
-                discount,
+                discount: calculatedDiscount,
+                discount_type: discountType,
+                discount_value: manualDiscountValue,
             })
             .then((response) => {
                 if (!cancelled) {
@@ -224,7 +249,9 @@ export default function Index({
         };
     }, [
         pricingDependency,
-        discount,
+        calculatedDiscount,
+        discountType,
+        manualDiscountValue,
     ]);
 
     // Payment options
@@ -426,6 +453,8 @@ export default function Index({
         if (!navigator.onLine) {
             const payload = {
                 discount,
+                discount_type: discountType,
+                discount_value: manualDiscountValue,
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
                 payment_method: paymentMethod,
@@ -446,6 +475,8 @@ export default function Index({
             route("transactions.store"),
             {
                 discount,
+                discount_type: discountType,
+                discount_value: manualDiscountValue,
                 grand_total: payable,
                 cash: isCashPayment ? cash : payable,
                 change: isCashPayment ? Math.max(cash - payable, 0) : 0,
@@ -901,29 +932,77 @@ export default function Index({
                             )}
 
                             <div>
-                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                                    Diskon Manual (Rp)
-                                </label>
+                                <div className="flex items-center justify-between mb-2">
+                                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                                        Diskon Manual
+                                    </label>
+                                    {allowedDiscountTypes === "both" && (
+                                        <div className="flex items-center rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setDiscountType("rupiah");
+                                                    setDiscountInput("");
+                                                }}
+                                                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
+                                                    discountType === "rupiah"
+                                                        ? "bg-white text-primary-600 shadow-sm dark:bg-slate-700 dark:text-white"
+                                                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                                                }`}
+                                            >
+                                                Rp
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setDiscountType("percent");
+                                                    setDiscountInput("");
+                                                }}
+                                                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
+                                                    discountType === "percent"
+                                                        ? "bg-white text-primary-600 shadow-sm dark:bg-slate-700 dark:text-white"
+                                                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                                                }`}
+                                            >
+                                                %
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
-                                        Rp
-                                    </span>
+                                    {discountType === "rupiah" ? (
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
+                                            Rp
+                                        </span>
+                                    ) : (
+                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">
+                                            %
+                                        </span>
+                                    )}
                                     <input
                                         type="text"
                                         inputMode="numeric"
                                         value={discountInput}
-                                        onChange={(e) =>
-                                            setDiscountInput(
-                                                e.target.value.replace(
-                                                    /[^\d]/g,
-                                                    ""
-                                                )
-                                            )
-                                        }
-                                        placeholder="0"
-                                        className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                                        onChange={(e) => {
+                                            const raw = e.target.value.replace(/[^\d]/g, "");
+                                            if (discountType === "percent") {
+                                                const num = Number(raw);
+                                                setDiscountInput(raw === "" ? "" : String(Math.min(100, num)));
+                                            } else {
+                                                setDiscountInput(raw);
+                                            }
+                                        }}
+                                        placeholder={discountType === "percent" ? "0 - 100" : "0"}
+                                        className={`w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 ${
+                                            discountType === "rupiah" ? "pl-10 pr-4" : "pl-4 pr-10"
+                                        }`}
                                     />
                                 </div>
+                                {discountType === "percent" && manualDiscountValue > 0 && (
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                        Potongan: {formatPrice(discount)}
+                                    </p>
+                                )}
                             </div>
 
                             {/* Cash Input - Only for cash */}
@@ -1072,7 +1151,9 @@ export default function Index({
                         )}
                         {discount > 0 && (
                             <div className="flex justify-between items-center mb-2 text-sm">
-                                <span className="text-slate-500">Diskon Manual</span>
+                                <span className="text-slate-500">
+                                    Diskon Manual {discountType === "percent" ? `(${manualDiscountValue}%)` : ""}
+                                </span>
                                 <span className="text-danger-500">
                                     -{formatPrice(discount)}
                                 </span>

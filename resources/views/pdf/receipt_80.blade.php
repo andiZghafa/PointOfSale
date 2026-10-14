@@ -1,6 +1,8 @@
 @php
-    $line = str_repeat('=', 48);
-    $dash = str_repeat('-', 48);
+    $paperSize = $transaction->warehouse?->receipt_paper_size ?? '80mm';
+    $cols = $paperSize === '58mm' ? 32 : 48;
+    $line = str_repeat('=', $cols);
+    $dash = str_repeat('-', $cols);
     $formatPrice = fn($v) => 'Rp ' . number_format($v ?? 0, 0, ',', '.');
 
     // Translation helpers

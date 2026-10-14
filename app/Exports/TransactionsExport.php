@@ -30,11 +30,16 @@ class TransactionsExport implements FromCollection, ShouldAutoSize, WithHeadings
 
     public function headings(): array
     {
-        return ['Invoice', 'Tanggal', 'Kasir', 'Pelanggan', 'Metode', 'Status', 'Subtotal', 'Diskon', 'Ongkir', 'PPN', 'Grand Total'];
+        return ['Invoice', 'Tanggal', 'Kasir', 'Pelanggan', 'Metode', 'Status', 'Subtotal', 'Tipe Diskon', 'Nilai Diskon', 'Potongan Diskon (Rp)', 'Ongkir', 'PPN', 'Grand Total'];
     }
 
     public function map($transaction): array
     {
+        $discountType = $transaction->discount_type === 'percent' ? 'Persen (%)' : 'Rupiah (Rp)';
+        $discountValue = $transaction->discount_type === 'percent'
+            ? rtrim(rtrim((string) $transaction->discount_value, '0'), '.').'%'
+            : (int) ($transaction->discount_value ?? $transaction->discount ?? 0);
+
         return [
             $transaction->invoice,
             $transaction->created_at->format('Y-m-d H:i:s'),
@@ -43,6 +48,8 @@ class TransactionsExport implements FromCollection, ShouldAutoSize, WithHeadings
             $transaction->payment_method ?? '',
             $transaction->payment_status ?? '',
             (int) ($transaction->grand_total - $transaction->discount + ($transaction->shipping_cost ?? 0) - ($transaction->tax_total ?? 0)),
+            $discountType,
+            $discountValue,
             (int) ($transaction->discount ?? 0),
             (int) ($transaction->shipping_cost ?? 0),
             (int) ($transaction->tax_total ?? 0),

@@ -5,6 +5,7 @@ import AuthDropdown from "@/Components/Dashboard/AuthDropdown";
 import LanguageSwitcher from "@/Components/Dashboard/LanguageSwitcher";
 import Menu from "@/Utils/Menu";
 import Notification from "@/Components/Dashboard/Notification";
+import { UiScaleModalButton } from "@/Components/Common/UiScaleControl";
 
 export default function Navbar({ toggleSidebar, themeSwitcher, darkMode }) {
     const { auth, storeProfile } = usePage().props;
@@ -98,6 +99,9 @@ export default function Navbar({ toggleSidebar, themeSwitcher, darkMode }) {
                         <IconMoon size={20} strokeWidth={1.5} />
                     )}
                 </button>
+
+                {/* In-App UI Scale */}
+                <UiScaleModalButton />
 
                 {/* Notifications */}
                 <Notification />

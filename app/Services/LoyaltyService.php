@@ -177,7 +177,10 @@ class LoyaltyService
         $at = $at ?? now();
         $settings = $this->settings();
         $subtotalAfterPromo = max(0, (int) data_get($pricingPreview, 'summary.subtotal_after_promo', 0));
-        $manualDiscountRequested = max(0, (int) ($options['manual_discount'] ?? 0));
+        $discountType = $options['manual_discount_type'] ?? 'rupiah';
+        $discountValue = (float) ($options['manual_discount_value'] ?? $options['manual_discount'] ?? 0);
+        $discountValue = max(0, $discountValue);
+
         $shippingCost = max(0, (int) ($options['shipping_cost'] ?? 0));
         $requestedRedeemPoints = max(0, (int) ($options['redeem_points'] ?? 0));
         $voucher = $options['voucher'] ?? null;
@@ -199,6 +202,15 @@ class LoyaltyService
         $pointsDiscount = $appliedRedeemPoints * $redeemPointValue;
 
         $afterLoyalty = max(0, $afterVoucher - $pointsDiscount);
+
+        if ($discountType === 'percent') {
+            $discountPercent = min(100, $discountValue);
+            $manualDiscountRequested = (int) round(($afterLoyalty * $discountPercent) / 100);
+        } else {
+            $discountType = 'rupiah';
+            $manualDiscountRequested = (int) round($discountValue);
+        }
+
         $manualDiscountApplied = min($manualDiscountRequested, $afterLoyalty);
         $baseGrandTotal = max(0, $afterLoyalty - $manualDiscountApplied + $shippingCost);
 
@@ -257,6 +269,8 @@ class LoyaltyService
                 'subtotal_after_promo' => $subtotalAfterPromo,
                 'voucher_discount_total' => $voucherDiscount,
                 'loyalty_discount_total' => $pointsDiscount,
+                'manual_discount_type' => $discountType,
+                'manual_discount_value' => $discountValue,
                 'manual_discount_total' => $manualDiscountApplied,
                 'shipping_cost' => $shippingCost,
                 'tax_total' => $taxTotal,

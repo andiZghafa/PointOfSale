@@ -154,7 +154,7 @@ class HandleInertiaRequests extends Middleware
 
         $storeProfile = [
             'name' => 'Toko Anda',
-            'logo' => null,
+            'logo' => asset('images/logo-apk.png'),
             'logo_white' => asset('assets/logo/injourney-white.png'),
             'address' => '',
             'phone' => '',
@@ -176,7 +176,7 @@ class HandleInertiaRequests extends Middleware
 
             $storeProfile = [
                 'name' => Setting::get('store_name', 'Toko Anda'),
-                'logo' => $logo,
+                'logo' => $logo ?: asset('images/logo-apk.png'),
                 'logo_white' => $whiteLogo ?: asset('assets/logo/injourney-white.png'),
                 'address' => Setting::get('store_address', ''),
                 'phone' => Setting::get('store_phone', ''),
@@ -191,6 +191,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
                 'permissions' => $request->user() ? $request->user()->getPermissions() : [],
+                'roles' => $request->user() ? $request->user()->getRoleNames()->values()->all() : [],
                 'super' => $request->user() ? $request->user()->isSuperAdmin() : false,
             ],
             'locale' => [

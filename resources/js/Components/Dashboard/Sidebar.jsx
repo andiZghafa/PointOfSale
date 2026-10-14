@@ -32,39 +32,18 @@ export default function Sidebar({ sidebarOpen }) {
             <div className="flex items-center justify-center h-16 border-b border-slate-100 dark:border-slate-800">
                 {sidebarOpen ? (
                     <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-4">
-                        {storeLogo ? (
-                            <img
-                                src={storeLogo}
-                                alt={storeName}
-                                className="h-11 w-full max-w-[190px] object-contain"
-                            />
-                        ) : (
-                            <div className="w-10 h-10  bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
-                                <span className="text-white font-bold text-sm">
-                                    {storeInitial}
-                                </span>
-                            </div>
-                        )}
-                        {!storeLogo && (
-                            <span className="truncate text-xl font-bold text-slate-800 dark:text-white">
-                                {storeName}
-                            </span>
-                        )}
+                        <img
+                            src={storeLogo || "/images/logo-apk.png"}
+                            alt={storeName}
+                            className="h-10 w-full max-w-[190px] object-contain"
+                        />
                     </div>
                 ) : (
-                    storeLogo ? (
-                        <img
-                            src={storeLogo}
-                            alt={storeName}
-                            className="h-10 w-14 object-contain"
-                        />
-                    ) : (
-                        <div className="w-9 h-9 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
-                            <span className="text-white font-bold text-sm">
-                                {storeInitial}
-                            </span>
-                        </div>
-                    )
+                    <img
+                        src={storeLogo || "/images/logo-apk.png"}
+                        alt={storeName}
+                        className="h-9 w-9 object-contain"
+                    />
                 )}
             </div>
 

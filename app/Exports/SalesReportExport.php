@@ -67,7 +67,9 @@ class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, With
             'Outlet',
             'Jumlah Item',
             'Metode Pembayaran',
-            'Diskon',
+            'Tipe Diskon',
+            'Nilai Diskon',
+            'Diskon (Rp)',
             'Total Penjualan',
             'Profit',
         ];
@@ -78,6 +80,10 @@ class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, With
         $outlet = $transaction->warehouse
             ? trim($transaction->warehouse->code.' - '.$transaction->warehouse->name, ' -')
             : '-';
+        $discountType = $transaction->discount_type === 'percent' ? 'Persen (%)' : 'Rupiah (Rp)';
+        $discountValue = $transaction->discount_type === 'percent'
+            ? rtrim(rtrim((string) $transaction->discount_value, '0'), '.').'%'
+            : (int) ($transaction->discount_value ?? $transaction->discount ?? 0);
 
         return [
             $transaction->invoice,
@@ -90,6 +96,8 @@ class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, With
             $outlet,
             (int) ($transaction->total_items ?? 0),
             strtoupper((string) ($transaction->payment_method ?? '-')),
+            $discountType,
+            $discountValue,
             (int) ($transaction->discount ?? 0),
             (int) ($transaction->grand_total ?? 0),
             (int) ($transaction->total_profit ?? 0),

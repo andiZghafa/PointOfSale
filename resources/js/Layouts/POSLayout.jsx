@@ -16,12 +16,21 @@ import {
     IconArrowsMaximize,
     IconArrowsMinimize,
     IconPrinter,
+    IconReceipt,
+    IconTypography,
 } from "@tabler/icons-react";
 import Notification from "@/Components/Dashboard/Notification";
+import { UiScaleModalButton } from "@/Components/Common/UiScaleControl";
 import { isNativePrinterAvailable } from "@/lib/nativePrinter";
 
 export default function POSLayout({ children }) {
     const { auth, storeProfile, activeCashierShift, appVersion } = usePage().props;
+    const isCashierOnly =
+        Boolean(
+            auth?.roles?.some((r) =>
+                ["cashier", "kasir"].includes(String(r).toLowerCase())
+            )
+        ) && !auth?.super;
     const canOpenDashboard =
         auth?.super || Boolean(auth?.permissions?.["sales-returns-complete"]);
     const nativePrinter = isNativePrinterAvailable();
@@ -95,24 +104,13 @@ export default function POSLayout({ children }) {
 
                     {/* Logo */}
                     <Link href={route("dashboard")} className="flex min-w-0 items-center gap-2">
-                        <div className={`${storeProfile?.logo ? "w-28 sm:w-40" : "w-9"} h-10 flex items-center justify-center overflow-hidden transition-all`}>
-                            {storeProfile?.logo ? (
-                                <img
-                                    src={storeProfile.logo}
-                                    alt={storeProfile?.name || "Store"}
-                                    className="h-full w-full object-contain object-left"
-                                />
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center bg-primary-600 text-white font-bold text-sm">
-                                    {(storeProfile?.name || "K").charAt(0)}
-                                </div>
-                            )}
+                        <div className="w-10 sm:w-32 h-10 flex items-center justify-center overflow-hidden transition-all">
+                            <img
+                                src={storeProfile?.logo || "/images/logo-apk.png"}
+                                alt={storeProfile?.name || "InJourney POS"}
+                                className="h-full w-full object-contain object-left"
+                            />
                         </div>
-                        {!storeProfile?.logo && (
-                            <span className="hidden text-lg font-bold text-slate-800 dark:text-white sm:block">
-                                {storeProfile?.name || "KASIR"}
-                            </span>
-                        )}
                     </Link>
 
                     {/* Divider */}
@@ -172,6 +170,9 @@ export default function POSLayout({ children }) {
                     <span className="hidden lg:block text-[11px] text-slate-400 dark:text-slate-600 font-mono">
                         {appVersion}
                     </span>
+
+                    {/* In-App UI Scale Button (WebView Zoom) */}
+                    <UiScaleModalButton />
 
                     {/* Fullscreen Toggle */}
                     <button
@@ -294,6 +295,12 @@ export default function POSLayout({ children }) {
                                 <IconUser size={20} />
                                 <span className="font-medium">Profil</span>
                             </Link>
+                            <hr className="border-slate-200 dark:border-slate-700" />
+                            <div className="p-2">
+                                <UiScaleModalButton
+                                    buttonClassName="flex items-center gap-3 px-2 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl w-full text-left"
+                                />
+                            </div>
                             <hr className="border-slate-200 dark:border-slate-700" />
                             <Link
                                 href={route("logout")}

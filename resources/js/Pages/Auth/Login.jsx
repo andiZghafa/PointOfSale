@@ -35,7 +35,7 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
 
     return (
         <>
-            <Head title="IDM Point of Sale" />
+            <Head title="InJourney Point of Sale" />
 
             <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10 dark:bg-slate-950 sm:px-6">
                 <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-200/60 blur-3xl dark:bg-primary-900/30" />
@@ -46,11 +46,11 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
                         <div className="mb-8 text-center">
                             <Link
                                 href="/"
-                                className="-mb-2 inline-block h-56 w-56"
+                                className="-mb-2 inline-block h-36 w-36"
                             >
                                 <img
-                                    src="/assets/logo/idm-pos-login.png"
-                                    alt="IDM Point Of Sales"
+                                    src="/images/logo-apk.png"
+                                    alt="InJourney Point of Sale"
                                     className="h-full w-full object-contain"
                                 />
                             </Link>

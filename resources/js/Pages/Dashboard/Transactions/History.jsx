@@ -345,8 +345,16 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4 text-right text-sm font-semibold text-slate-900 dark:text-white">
-                                                {formatCurrency(
-                                                    transaction.grand_total ?? 0
+                                                <div>
+                                                    {formatCurrency(
+                                                        transaction.grand_total ?? 0
+                                                    )}
+                                                </div>
+                                                {Number(transaction.discount || 0) > 0 && (
+                                                    <div className="text-[11px] font-normal text-rose-500">
+                                                        Diskon: {transaction.discount_type === "percent" ? `(${Number(transaction.discount_value || 0)}%) ` : ""}
+                                                        -{formatCurrency(transaction.discount)}
+                                                    </div>
                                                 )}
                                             </td>
                                             <td className="px-4 py-4 text-center">
@@ -526,11 +534,19 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                     approval={transaction.return_approval}
                                                 />
                                             </div>
-                                            <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                                {formatCurrency(
-                                                    transaction.grand_total ?? 0
+                                            <div className="text-right">
+                                                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                                    {formatCurrency(
+                                                        transaction.grand_total ?? 0
+                                                    )}
+                                                </p>
+                                                {Number(transaction.discount || 0) > 0 && (
+                                                    <p className="text-[11px] font-normal text-rose-500">
+                                                        Diskon: {transaction.discount_type === "percent" ? `(${Number(transaction.discount_value || 0)}%) ` : ""}
+                                                        -{formatCurrency(transaction.discount)}
+                                                    </p>
                                                 )}
-                                            </p>
+                                            </div>
                                         </div>
                                     </div>
 

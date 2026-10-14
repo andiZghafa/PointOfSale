@@ -29,6 +29,9 @@ yarn-error.log
 .packettracer
 miktex-console.lock
 putty-64bit-0.83-installer.msi
+tests/
+scripts/
+
 # WhatsApp Service
 whatsapp-service/.wwebjs_cache/
 whatsapp-service/session/

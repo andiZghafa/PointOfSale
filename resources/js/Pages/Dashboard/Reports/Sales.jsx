@@ -463,8 +463,16 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4 text-right text-sm font-semibold text-slate-900 dark:text-white">
-                                                {formatCurrency(
-                                                    trx.grand_total ?? 0
+                                                <div>
+                                                    {formatCurrency(
+                                                        trx.grand_total ?? 0
+                                                    )}
+                                                </div>
+                                                {Number(trx.discount || 0) > 0 && (
+                                                    <div className="text-[11px] font-normal text-rose-500">
+                                                        Diskon: {trx.discount_type === "percent" ? `(${Number(trx.discount_value || 0)}%) ` : ""}
+                                                        -{formatCurrency(trx.discount)}
+                                                    </div>
                                                 )}
                                             </td>
                                             <td className="px-4 py-4 text-right text-sm font-semibold text-success-600 dark:text-success-400">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Apps;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreTransactionRequest;
 use App\Models\Cart;
 use App\Models\Category;
 use App\Models\Customer;
@@ -10,6 +11,7 @@ use App\Models\CustomerVoucher;
 use App\Models\DiscountApprovalLog;
 use App\Models\Product;
 use App\Models\ProductWarehouse;
+use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\Warehouse;
 use App\Services\AuditLogService;
@@ -130,6 +132,13 @@ class TransactionController extends Controller
             $carts_total += $cart->price;
         }
 
+        $warehouse = $activeShift?->warehouse ?? $user->warehouse ?? ($warehouseId ? Warehouse::find($warehouseId) : null);
+        $tenantSettings = [
+            'allowed_discount_types' => $warehouse?->allowed_discount_types ?? 'both',
+            'receipt_paper_size' => $warehouse?->receipt_paper_size ?? '80mm',
+            'kitchen_receipt_enabled' => (bool) ($warehouse?->kitchen_receipt_enabled ?? true),
+        ];
+
         return Inertia::render('Dashboard/Transactions/Index', [
             'carts' => $carts,
             'carts_total' => $carts_total,
@@ -139,6 +148,7 @@ class TransactionController extends Controller
             'categories' => $categories,
             'initialPricingPreview' => $initialPricingPreview,
             'shiftSummary' => $this->cashierShiftService->summarizeForDisplay($activeShift),
+            'tenantSettings' => $tenantSettings,
         ]);
     }
 
@@ -181,11 +191,18 @@ class TransactionController extends Controller
     {
         $validated = $request->validate([
             'customer_id' => ['nullable', 'exists:customers,id'],
-            'discount' => ['nullable', 'integer', 'min:0'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', 'string', 'in:rupiah,percent'],
+            'discount_value' => ['nullable', 'numeric', 'min:0'],
             'shipping_cost' => ['nullable', 'integer', 'min:0'],
             'redeem_points' => ['nullable', 'integer', 'min:0'],
             'customer_voucher_id' => ['nullable', 'integer', 'exists:customer_vouchers,id'],
         ]);
+
+        $discountType = $validated['discount_type'] ?? 'rupiah';
+        $discountValue = isset($validated['discount_value'])
+            ? (float) $validated['discount_value']
+            : (float) ($validated['discount'] ?? 0);
 
         $customer = isset($validated['customer_id'])
             ? Customer::find($validated['customer_id'])
@@ -206,7 +223,8 @@ class TransactionController extends Controller
         return response()->json([
             'success' => true,
             'data' => $this->loyaltyService->previewCheckout($pricingPreview, $customer, [
-                'manual_discount' => (int) ($validated['discount'] ?? 0),
+                'manual_discount_type' => $discountType,
+                'manual_discount_value' => $discountValue,
                 'shipping_cost' => (int) ($validated['shipping_cost'] ?? 0),
                 'redeem_points' => (int) ($validated['redeem_points'] ?? 0),
                 'voucher' => $voucher,
@@ -635,12 +653,8 @@ class TransactionController extends Controller
      * @param  mixed  $request
      * @return void
      */
-    public function store(Request $request)
+    public function store(StoreTransactionRequest $request)
     {
-        $request->validate([
-            'remarks' => ['nullable', 'string', 'max:20'],
-        ]);
-
         $paymentMethod = strtolower((string) $request->input(
             'payment_method',
             $request->input('payment_gateway', 'cash')
@@ -660,7 +674,8 @@ class TransactionController extends Controller
 
         $invoice = 'TRX-'.Str::upper($random);
         $isCashPayment = $paymentMethod === 'cash';
-        $manualDiscount = max(0, (int) $request->input('discount', 0));
+        $discountType = $request->input('discount_type', 'rupiah');
+        $discountValue = (float) ($request->input('discount_value') ?? $request->input('discount', 0));
         // Ongkir tidak digunakan pada transaksi kasir.
         $shippingCost = 0;
         $requestedRedeemPoints = max(0, (int) $request->input('redeem_points', 0));
@@ -678,7 +693,8 @@ class TransactionController extends Controller
             $cashAmount,
             $paymentMethod,
             $isCashPayment,
-            $manualDiscount,
+            $discountType,
+            $discountValue,
             $shippingCost,
             $requestedRedeemPoints,
             $customer,
@@ -710,7 +726,8 @@ class TransactionController extends Controller
 
             $pricingPreview = $this->pricingService->previewCart($carts, $customer);
             $checkoutPreview = $this->loyaltyService->previewCheckout($pricingPreview, $customer, [
-                'manual_discount' => $manualDiscount,
+                'manual_discount_type' => $discountType,
+                'manual_discount_value' => $discountValue,
                 'shipping_cost' => $shippingCost,
                 'redeem_points' => $requestedRedeemPoints,
                 'voucher' => $voucher,
@@ -733,6 +750,9 @@ class TransactionController extends Controller
                 'cash' => $cashAmount,
                 'change' => $changeAmount,
                 'discount' => $appliedManualDiscount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
+                'discount_amount' => $appliedManualDiscount,
                 'loyalty_points_redeemed' => (int) data_get($checkoutPreview, 'summary.applied_redeem_points', 0),
                 'loyalty_discount_total' => $loyaltyDiscount,
                 'customer_voucher_discount' => $voucherDiscount,
@@ -867,7 +887,7 @@ class TransactionController extends Controller
 
         // get transaction
         $transaction = Transaction::withSandbox()
-            ->with('details.product', 'details.pricingRule', 'cashier', 'customer', 'receivable', 'bankAccount')
+            ->with('details.product', 'details.pricingRule', 'cashier', 'customer', 'receivable', 'bankAccount', 'warehouse')
             ->where('invoice', $invoice)
             ->firstOrFail();
 
@@ -878,10 +898,17 @@ class TransactionController extends Controller
             404
         );
 
+        $paperSize = $transaction->warehouse?->receipt_paper_size ?? Setting::get('printer_paper_size', '80mm');
+        $kitchenEnabled = (bool) ($transaction->warehouse?->kitchen_receipt_enabled ?? true);
+
         return Inertia::render('Dashboard/Transactions/Print', [
             'transaction' => $transaction,
             'autoPrint' => $autoPrint,
             'canReprint' => $canReprint,
+            'tenantSettings' => [
+                'receipt_paper_size' => $paperSize,
+                'kitchen_receipt_enabled' => $kitchenEnabled,
+            ],
         ]);
     }
 
