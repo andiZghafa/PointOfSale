@@ -12,6 +12,7 @@ use App\Models\CustomerVoucher;
 use App\Models\LoyaltyPointHistory;
 use App\Models\PricingRule;
 use App\Models\Product;
+use App\Models\SalesReturn;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,6 +54,55 @@ class AdvancedSalesInsightsTest extends TestCase
                 ->has('marginByCategory')
                 ->has('cashierPerformance')
             );
+    }
+
+    public function test_sales_and_product_reports_use_the_same_net_metrics_after_completed_returns(): void
+    {
+        $user = $this->createUser();
+        $user->update(['all_warehouse_access' => true]);
+        $category = Category::create([
+            'name' => 'Net Report Category',
+            'description' => 'Testing',
+        ]);
+        $customer = Customer::create([
+            'name' => 'Net Report Customer',
+            'no_telp' => '62817777777',
+            'address' => 'Jl. Net Report',
+        ]);
+        $cashier = User::factory()->create();
+        $product = $this->createProduct($category, 'Net Report Product', 'NET-001', 10_000, 20_000, 10);
+
+        $partialTransaction = $this->createTransactionWithDetails(
+            $cashier,
+            $customer,
+            Carbon::parse('2026-05-10 10:00:00'),
+            [['product' => $product, 'qty' => 2, 'line_total' => 40_000]]
+        );
+        $fullTransaction = $this->createTransactionWithDetails(
+            $cashier,
+            $customer,
+            Carbon::parse('2026-05-10 11:00:00'),
+            [['product' => $product, 'qty' => 1, 'line_total' => 20_000]]
+        );
+
+        $this->createCompletedReturn($partialTransaction, 1, 20_000);
+        $this->createCompletedReturn($fullTransaction, 1, 20_000);
+
+        $salesResponse = $this->actingAs($user)->get(route('reports.sales.index'));
+        $productResponse = $this->actingAs($user)->get(route('reports.products.index'));
+
+        $salesResponse->assertOk();
+        $productResponse->assertOk();
+
+        $salesSummary = $salesResponse->viewData('page')['props']['summary'];
+        $productSummary = $productResponse->viewData('page')['props']['summary'];
+
+        $this->assertSame(1, $salesSummary['orders_count']);
+        $this->assertSame(1, $salesSummary['items_sold']);
+        $this->assertSame(20_000, $salesSummary['revenue_total']);
+        $this->assertSame($productSummary['transactions_count'], $salesSummary['orders_count']);
+        $this->assertSame($productSummary['total_qty'], $salesSummary['items_sold']);
+        $this->assertSame($productSummary['net_sales'], $salesSummary['revenue_total']);
     }
 
     public function test_insights_use_qty_sold_for_top_selling_and_include_unsold_stocked_products_in_low_performing(): void
@@ -484,5 +534,37 @@ class AdvancedSalesInsightsTest extends TestCase
         }
 
         return $transaction;
+    }
+
+    private function createCompletedReturn(Transaction $transaction, int $quantity, int $amount): SalesReturn
+    {
+        $detail = $transaction->details()->firstOrFail();
+        $return = SalesReturn::create([
+            'code' => 'RET-'.strtoupper((string) str()->random(8)),
+            'transaction_id' => $transaction->id,
+            'customer_id' => $transaction->customer_id,
+            'cashier_id' => $transaction->cashier_id,
+            'is_sandbox' => false,
+            'status' => 'completed',
+            'return_type' => 'refund_cash',
+            'refund_amount' => $amount,
+            'credited_amount' => 0,
+            'total_return_amount' => $amount,
+            'completed_at' => now(),
+        ]);
+
+        $return->items()->create([
+            'transaction_detail_id' => $detail->id,
+            'product_id' => $detail->product_id,
+            'qty_sold' => $detail->qty,
+            'qty_returned_before' => 0,
+            'qty_return' => $quantity,
+            'unit_price' => $amount,
+            'subtotal' => $amount,
+            'return_reason' => 'Regression test report',
+            'restock_to_inventory' => true,
+        ]);
+
+        return $return;
     }
 }

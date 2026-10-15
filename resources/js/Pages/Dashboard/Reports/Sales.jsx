@@ -218,7 +218,7 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
         {
             title: "Pendapatan Bersih",
             value: formatCurrency(safeSummary.revenue_total),
-            description: "Total setelah diskon",
+            description: "Setelah diskon dan retur",
             icon: <IconReceipt2 />,
             color: "bg-primary-500",
         },
@@ -234,7 +234,7 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
         {
             title: "Item Terjual",
             value: safeSummary.items_sold.toLocaleString("id-ID"),
-            description: `${safeSummary.orders_count} transaksi`,
+            description: `${safeSummary.orders_count} transaksi bersih`,
             icon: <IconShoppingBag />,
             color: "bg-[#45c1d1]",
         },
@@ -465,13 +465,13 @@ const Sales = ({ transactions, summary, filters, cashiers, customers, warehouses
                                             <td className="px-4 py-4 text-right text-sm font-semibold text-slate-900 dark:text-white">
                                                 <div>
                                                     {formatCurrency(
-                                                        trx.grand_total ?? 0
+                                                        trx.report_net_sales ?? 0
                                                     )}
                                                 </div>
-                                                {Number(trx.discount || 0) > 0 && (
+                                                {Number(trx.report_discount_total || 0) > 0 && (
                                                     <div className="text-[11px] font-normal text-rose-500">
                                                         Diskon: {trx.discount_type === "percent" ? `(${Number(trx.discount_value || 0)}%) ` : ""}
-                                                        -{formatCurrency(trx.discount)}
+                                                        -{formatCurrency(trx.report_discount_total)}
                                                     </div>
                                                 )}
                                             </td>

@@ -2,7 +2,6 @@
 
 namespace App\Exports;
 
-use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -12,49 +11,12 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping
 {
     public function __construct(
-        private readonly array $filters = [],
-        private readonly ?array $accessibleWarehouseIds = null
+        private readonly Builder $reportQuery
     ) {}
 
     public function query(): Builder
     {
-        return Transaction::query()
-            ->with([
-                'cashier:id,name',
-                'customer:id,name',
-                'warehouse:id,code,name',
-            ])
-            ->withSum('details as total_items', 'qty')
-            ->withSum('profits as total_profit', 'total')
-            ->when(
-                $this->accessibleWarehouseIds !== null,
-                fn (Builder $query) => $query->whereIn('warehouse_id', $this->accessibleWarehouseIds)
-            )
-            ->when(
-                $this->filters['invoice'] ?? null,
-                fn (Builder $query, string $invoice) => $query->where('invoice', 'like', '%'.$invoice.'%')
-            )
-            ->when(
-                $this->filters['cashier_ids'] ?? [],
-                fn (Builder $query, array $cashierIds) => $query->whereIn('cashier_id', $cashierIds)
-            )
-            ->when(
-                $this->filters['customer_id'] ?? null,
-                fn (Builder $query, $customerId) => $query->where('customer_id', $customerId)
-            )
-            ->when(
-                $this->filters['start_date'] ?? null,
-                fn (Builder $query, string $startDate) => $query->whereDate('created_at', '>=', $startDate)
-            )
-            ->when(
-                $this->filters['end_date'] ?? null,
-                fn (Builder $query, string $endDate) => $query->whereDate('created_at', '<=', $endDate)
-            )
-            ->when(
-                $this->filters['warehouse_ids'] ?? [],
-                fn (Builder $query, array $warehouseIds) => $query->whereIn('warehouse_id', $warehouseIds)
-            )
-            ->orderByDesc('created_at');
+        return clone $this->reportQuery;
     }
 
     public function headings(): array
@@ -65,12 +27,12 @@ class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, With
             'Pelanggan',
             'Kasir',
             'Outlet',
-            'Jumlah Item',
+            'Qty Terjual Bersih',
             'Metode Pembayaran',
             'Tipe Diskon',
             'Nilai Diskon',
             'Diskon (Rp)',
-            'Total Penjualan',
+            'Penjualan Bersih',
             'Profit',
         ];
     }
@@ -98,8 +60,8 @@ class SalesReportExport implements FromQuery, ShouldAutoSize, WithHeadings, With
             strtoupper((string) ($transaction->payment_method ?? '-')),
             $discountType,
             $discountValue,
-            (int) ($transaction->discount ?? 0),
-            (int) ($transaction->grand_total ?? 0),
+            (int) round($transaction->report_discount_total ?? 0),
+            (int) round($transaction->report_net_sales ?? 0),
             (int) ($transaction->total_profit ?? 0),
         ];
     }

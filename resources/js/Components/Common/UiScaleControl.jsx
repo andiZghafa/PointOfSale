@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
     DEFAULT_UI_SCALE,
+    MAX_UI_SCALE,
+    MIN_UI_SCALE,
     PRESET_UI_SCALES,
     getUiScale,
     resetUiScale,
@@ -74,14 +76,14 @@ export function UiScaleControl({ compact = false }) {
             {/* Slider */}
             <div className="space-y-1.5 pt-1">
                 <div className="flex justify-between text-[11px] text-slate-400 font-medium">
-                    <span>Kecil (80%)</span>
+                    <span>Kecil (25%)</span>
                     <span>Standar (100%)</span>
                     <span>Besar (150%)</span>
                 </div>
                 <input
                     type="range"
-                    min="80"
-                    max="150"
+                    min={MIN_UI_SCALE}
+                    max={MAX_UI_SCALE}
                     step="5"
                     value={currentScale}
                     onChange={(e) => handleSelectScale(Number(e.target.value))}

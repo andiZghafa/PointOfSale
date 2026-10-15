@@ -7,9 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Profit;
 use App\Models\Transaction;
-use App\Models\TransactionDetail;
 use App\Models\User;
+use App\Services\SalesReportMetricsService;
 use App\Services\TenantAccessService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
@@ -17,7 +18,8 @@ use Maatwebsite\Excel\Facades\Excel;
 class SalesReportController extends Controller
 {
     public function __construct(
-        private readonly TenantAccessService $tenantAccessService
+        private readonly TenantAccessService $tenantAccessService,
+        private readonly SalesReportMetricsService $salesMetrics
     ) {}
 
     /**
@@ -27,37 +29,31 @@ class SalesReportController extends Controller
     {
         $filters = $this->filters($request);
 
-        $listQuery = Transaction::query()
-            ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
-            ->withSum('details as total_items', 'qty')
-            ->withSum('profits as total_profit', 'total');
-        $this->tenantAccessService->apply($listQuery, $request->user());
-        $baseListQuery = $this->applyFilters(
-            $listQuery,
-            $filters
-        )->orderByDesc('created_at');
+        $baseQuery = $this->buildReportQuery($request, $filters);
 
-        $transactions = (clone $baseListQuery)
+        $listQuery = (clone $baseQuery)
+            ->select('transactions.*')
+            ->selectRaw('report_metrics.items_sold as total_items')
+            ->selectRaw('report_metrics.discount_total as report_discount_total')
+            ->selectRaw('report_metrics.net_sales as report_net_sales')
+            ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
+            ->withSum('profits as total_profit', 'total');
+
+        $transactions = $listQuery
+            ->orderByDesc('transactions.created_at')
             ->paginate(10)
             ->withQueryString();
 
-        $aggregateBaseQuery = Transaction::query();
-        $this->tenantAccessService->apply($aggregateBaseQuery, $request->user());
-        $aggregateQuery = $this->applyFilters($aggregateBaseQuery, $filters);
-
-        $totals = (clone $aggregateQuery)
+        $totals = (clone $baseQuery)
             ->selectRaw('
                 COUNT(*) as orders_count,
-                COALESCE(SUM(grand_total), 0) as revenue_total,
-                COALESCE(SUM(discount), 0) as discount_total
+                COALESCE(SUM(report_metrics.net_sales), 0) as revenue_total,
+                COALESCE(SUM(report_metrics.discount_total), 0) as discount_total,
+                COALESCE(SUM(report_metrics.items_sold), 0) as items_sold
             ')
             ->first();
 
-        $transactionIds = (clone $aggregateQuery)->pluck('id');
-
-        $itemsSold = $transactionIds->isNotEmpty()
-            ? TransactionDetail::whereIn('transaction_id', $transactionIds)->sum('qty')
-            : 0;
+        $transactionIds = (clone $baseQuery)->pluck('transactions.id');
 
         $profitTotal = $transactionIds->isNotEmpty()
             ? Profit::whereIn('transaction_id', $transactionIds)->sum('total')
@@ -67,7 +63,7 @@ class SalesReportController extends Controller
             'orders_count' => (int) ($totals->orders_count ?? 0),
             'revenue_total' => (int) ($totals->revenue_total ?? 0),
             'discount_total' => (int) ($totals->discount_total ?? 0),
-            'items_sold' => (int) $itemsSold,
+            'items_sold' => (int) round($totals->items_sold ?? 0),
             'profit_total' => (int) $profitTotal,
             'average_order' => ($totals->orders_count ?? 0) > 0
                 ? (int) round($totals->revenue_total / $totals->orders_count)
@@ -100,7 +96,16 @@ class SalesReportController extends Controller
         $filename = 'laporan-penjualan'.($suffix ? '-'.$suffix : '').'.xlsx';
 
         return Excel::download(
-            new SalesReportExport($filters, $this->tenantAccessService->warehouseIds($request->user())),
+            new SalesReportExport(
+                $this->buildReportQuery($request, $filters)
+                    ->select('transactions.*')
+                    ->selectRaw('report_metrics.items_sold as total_items')
+                    ->selectRaw('report_metrics.discount_total as report_discount_total')
+                    ->selectRaw('report_metrics.net_sales as report_net_sales')
+                    ->with(['cashier:id,name', 'customer:id,name', 'warehouse:id,code,name'])
+                    ->withSum('profits as total_profit', 'total')
+                    ->orderByDesc('transactions.created_at')
+            ),
             $filename
         );
     }
@@ -140,11 +145,25 @@ class SalesReportController extends Controller
     protected function applyFilters($query, array $filters)
     {
         return $query
-            ->when($filters['invoice'] ?? null, fn ($q, $invoice) => $q->where('invoice', 'like', '%'.$invoice.'%'))
-            ->when($filters['cashier_ids'] ?? [], fn ($q, $cashiers) => $q->whereIn('cashier_id', $cashiers))
-            ->when($filters['customer_id'] ?? null, fn ($q, $customer) => $q->where('customer_id', $customer))
-            ->when($filters['start_date'] ?? null, fn ($q, $start) => $q->whereDate('created_at', '>=', $start))
-            ->when($filters['end_date'] ?? null, fn ($q, $end) => $q->whereDate('created_at', '<=', $end))
-            ->when($filters['warehouse_ids'] ?? [], fn ($q, $warehouses) => $q->whereIn('warehouse_id', $warehouses));
+            ->when($filters['invoice'] ?? null, fn ($q, $invoice) => $q->where('transactions.invoice', 'like', '%'.$invoice.'%'))
+            ->when($filters['cashier_ids'] ?? [], fn ($q, $cashiers) => $q->whereIn('transactions.cashier_id', $cashiers))
+            ->when($filters['customer_id'] ?? null, fn ($q, $customer) => $q->where('transactions.customer_id', $customer))
+            ->when($filters['start_date'] ?? null, fn ($q, $start) => $q->whereDate('transactions.created_at', '>=', $start))
+            ->when($filters['end_date'] ?? null, fn ($q, $end) => $q->whereDate('transactions.created_at', '<=', $end))
+            ->when($filters['warehouse_ids'] ?? [], fn ($q, $warehouses) => $q->whereIn('transactions.warehouse_id', $warehouses));
+    }
+
+    protected function buildReportQuery(Request $request, array $filters): Builder
+    {
+        $query = Transaction::query()
+            ->joinSub(
+                $this->salesMetrics->transactionMetricsSubquery(),
+                'report_metrics',
+                fn ($join) => $join->on('report_metrics.transaction_id', '=', 'transactions.id')
+            );
+
+        $this->tenantAccessService->apply($query, $request->user(), 'transactions.warehouse_id');
+
+        return $this->applyFilters($query, $filters);
     }
 }

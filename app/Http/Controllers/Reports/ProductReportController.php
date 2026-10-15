@@ -6,6 +6,7 @@ use App\Exports\ProductReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\TransactionDetail;
+use App\Services\SalesReportMetricsService;
 use App\Services\TenantAccessService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ use Maatwebsite\Excel\Facades\Excel;
 class ProductReportController extends Controller
 {
     public function __construct(
-        private readonly TenantAccessService $tenantAccessService
+        private readonly TenantAccessService $tenantAccessService,
+        private readonly SalesReportMetricsService $salesMetrics
     ) {}
 
     /**
@@ -108,13 +110,8 @@ class ProductReportController extends Controller
     protected function buildBaseQuery(Request $request, array $filters)
     {
         $trxSubtotals = DB::raw('(SELECT transaction_id, SUM(price) as trx_subtotal FROM transaction_details GROUP BY transaction_id) as trx_subtotals');
-        $completedReturnItems = DB::table('sales_return_items')
-            ->join('sales_returns', 'sales_returns.id', '=', 'sales_return_items.sales_return_id')
-            ->select('sales_return_items.transaction_detail_id')
-            ->selectRaw('SUM(sales_return_items.qty_return) as returned_qty')
-            ->where('sales_returns.status', 'completed')
-            ->groupBy('sales_return_items.transaction_detail_id');
-        $remainingQtyExpression = $this->remainingQtyExpression();
+        $completedReturnItems = $this->salesMetrics->completedReturnItemsSubquery();
+        $remainingQtyExpression = $this->salesMetrics->remainingQtyExpression();
 
         $query = TransactionDetail::query()
             ->join('transactions', 'transactions.id', '=', 'transaction_details.transaction_id')
@@ -145,10 +142,9 @@ class ProductReportController extends Controller
      */
     protected function buildAggregatedQuery(Builder $query): Builder
     {
-        $remainingQty = $this->remainingQtyExpression();
-        $remainingRatio = "CASE WHEN transaction_details.qty > 0 THEN (({$remainingQty}) * 1.0 / transaction_details.qty) ELSE 0 END";
-        $transactionDiscount = '(COALESCE(transactions.discount, 0) + COALESCE(transactions.loyalty_discount_total, 0) + COALESCE(transactions.customer_voucher_discount, 0))';
-        $allocatedTransactionDiscount = "CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * {$transactionDiscount} ELSE 0 END";
+        $remainingQty = $this->salesMetrics->remainingQtyExpression();
+        $remainingRatio = $this->salesMetrics->remainingRatioExpression();
+        $allocatedTransactionDiscount = $this->salesMetrics->allocatedTransactionDiscountExpression();
 
         return (clone $query)
             ->selectRaw("
@@ -171,10 +167,9 @@ class ProductReportController extends Controller
      */
     protected function buildDetailQuery(Builder $query): Builder
     {
-        $remainingQty = $this->remainingQtyExpression();
-        $remainingRatio = "CASE WHEN transaction_details.qty > 0 THEN (({$remainingQty}) * 1.0 / transaction_details.qty) ELSE 0 END";
-        $transactionDiscount = '(COALESCE(transactions.discount, 0) + COALESCE(transactions.loyalty_discount_total, 0) + COALESCE(transactions.customer_voucher_discount, 0))';
-        $allocatedTransactionDiscount = "CASE WHEN trx_subtotals.trx_subtotal > 0 THEN ((transaction_details.price * 1.0) / trx_subtotals.trx_subtotal) * {$transactionDiscount} ELSE 0 END";
+        $remainingQty = $this->salesMetrics->remainingQtyExpression();
+        $remainingRatio = $this->salesMetrics->remainingRatioExpression();
+        $allocatedTransactionDiscount = $this->salesMetrics->allocatedTransactionDiscountExpression();
 
         return (clone $query)
             ->leftJoin('warehouses', 'warehouses.id', '=', 'transactions.warehouse_id')
@@ -203,12 +198,6 @@ class ProductReportController extends Controller
             ")
             ->orderByDesc('transactions.created_at')
             ->orderByDesc('transaction_details.id');
-    }
-
-    protected function remainingQtyExpression(): string
-    {
-        return 'CASE WHEN transaction_details.qty - COALESCE(completed_return_items.returned_qty, 0) > 0 '
-            .'THEN transaction_details.qty - COALESCE(completed_return_items.returned_qty, 0) ELSE 0 END';
     }
 
     /**
