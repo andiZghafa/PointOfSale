@@ -65,7 +65,7 @@ const formatTransactionDate = (value) => {
 
     const normalized = /(Z|[+-]\d{2}:\d{2})$/.test(value)
         ? value
-        : `${String(value).replace(" ", "T")}Z`;
+        : `${String(value).replace(" ", "T")}+07:00`;
     const date = new Date(normalized);
 
     if (Number.isNaN(date.getTime())) return value;

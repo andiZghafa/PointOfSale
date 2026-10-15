@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Reports;
 
+use App\Exports\ProductReportExport;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Customer;
@@ -24,6 +25,30 @@ use Tests\TestCase;
 class AdvancedSalesInsightsTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_product_report_export_keeps_application_local_transaction_time(): void
+    {
+        config(['app.timezone' => 'Asia/Jakarta']);
+
+        $export = new ProductReportExport(collect());
+        $row = (object) [
+            'transaction_number' => 'TRX-UHH182H59R',
+            'transaction_date' => '2026-09-23 01:35:00',
+            'product_name' => 'Produk Tes',
+            'product_sku' => 'SKU-001',
+            'category_name' => 'Kategori Tes',
+            'warehouse_name' => 'Tenant Tes',
+            'unit_price' => 10000,
+            'total_qty' => 1,
+            'gross_sales' => 10000,
+            'total_discount' => 0,
+            'net_sales' => 10000,
+        ];
+
+        $mapped = $export->map($row);
+
+        $this->assertSame('23/09/2026 01:35:00', $mapped[2]);
+    }
 
     protected function setUp(): void
     {

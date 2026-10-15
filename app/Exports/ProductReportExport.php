@@ -107,8 +107,7 @@ class ProductReportExport implements FromCollection, ShouldAutoSize, WithHeading
             return '-';
         }
 
-        return Carbon::parse($value, 'UTC')
-            ->setTimezone('Asia/Jakarta')
+        return Carbon::parse($value, config('app.timezone', 'UTC'))
             ->format('d/m/Y H:i:s');
     }
 }
