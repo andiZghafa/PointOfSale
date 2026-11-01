@@ -62,6 +62,7 @@ export default function ThermalReceipt({
     const paymentLabels = {
         cash: "TUNAI",
         edc: "EDC",
+        qris: "QRIS",
         midtrans: "MIDTRANS",
         xendit: "XENDIT",
     };

@@ -68,10 +68,12 @@ export default function Print({
     const nativePrinter = isNativePrinterAvailable();
     const [printPhase, setPrintPhase] = useState("transaction");
     const [printError, setPrintError] = useState("");
+    const [showPrintRecovery, setShowPrintRecovery] = useState(false);
     const printPhaseRef = useRef("transaction");
     const sequenceActiveRef = useRef(false);
     const returnToCashierRef = useRef(false);
     const printTimerRef = useRef(null);
+    const recoveryTimerRef = useRef(null);
     const store = useMemo(
         () => ({
             name: storeProfile?.name || "Toko Anda",
@@ -93,6 +95,11 @@ export default function Print({
         printPhaseRef.current = phase;
         setPrintPhase(phase);
         window.clearTimeout(printTimerRef.current);
+        window.clearTimeout(recoveryTimerRef.current);
+        recoveryTimerRef.current = window.setTimeout(
+            () => setShowPrintRecovery(true),
+            10000
+        );
         printTimerRef.current = window.setTimeout(() => window.print(), 300);
     }, []);
 
@@ -103,6 +110,12 @@ export default function Print({
             sequenceActiveRef.current = true;
             returnToCashierRef.current = returnToCashier;
             setPrintError("");
+            setShowPrintRecovery(false);
+            window.clearTimeout(recoveryTimerRef.current);
+            recoveryTimerRef.current = window.setTimeout(
+                () => setShowPrintRecovery(true),
+                10000
+            );
 
             if (nativePrinter) {
                 const runNativePrint = async () => {
@@ -124,6 +137,7 @@ export default function Print({
                         }
 
                         if (returnToCashierRef.current) {
+                            window.clearTimeout(recoveryTimerRef.current);
                             router.visit(route("transactions.index"), { replace: true });
                         } else {
                             toast.success("Struk berhasil dicetak");
@@ -133,6 +147,7 @@ export default function Print({
                             error?.message ||
                             "Cetak Bluetooth gagal. Periksa printer default.";
                         setPrintError(message);
+                        setShowPrintRecovery(true);
                         toast.error(message);
                     } finally {
                         sequenceActiveRef.current = false;
@@ -152,6 +167,8 @@ export default function Print({
         const handleAfterPrint = () => {
             if (!sequenceActiveRef.current) return;
 
+            window.clearTimeout(recoveryTimerRef.current);
+
             if (printPhaseRef.current === "transaction" && printKitchen) {
                 printCurrentPhase("kitchen");
                 return;
@@ -168,6 +185,7 @@ export default function Print({
         return () => {
             window.removeEventListener("afterprint", handleAfterPrint);
             window.clearTimeout(printTimerRef.current);
+            window.clearTimeout(recoveryTimerRef.current);
         };
     }, [printCurrentPhase, printKitchen]);
 
@@ -181,8 +199,16 @@ export default function Print({
             printStarted.current = false;
             sequenceActiveRef.current = false;
             window.clearTimeout(printTimerRef.current);
+            window.clearTimeout(recoveryTimerRef.current);
         };
     }, [autoPrint, startPrintSequence]);
+
+    const retryPrint = () => {
+        sequenceActiveRef.current = false;
+        window.clearTimeout(printTimerRef.current);
+        window.clearTimeout(recoveryTimerRef.current);
+        startPrintSequence(true);
+    };
 
     return (
         <>
@@ -224,25 +250,39 @@ export default function Print({
                                 ? "Setelah dialog ini selesai, dialog struk dapur akan muncul otomatis."
                                 : "Tidak ada item baru untuk dapur, jadi hanya struk transaksi yang dicetak."}
                         </p>
-                        {nativePrinter && printError && (
+                        {(printError || showPrintRecovery) && (
                             <div className="mt-5 space-y-3">
-                                <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
-                                    {printError}
+                                <p className={`rounded-xl px-4 py-3 text-sm ${
+                                    printError
+                                        ? "bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"
+                                        : "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+                                }`}>
+                                    {printError || "Struk belum keluar? Pastikan printer aktif lalu coba cetak kembali."}
                                 </p>
                                 <button
                                     type="button"
-                                    onClick={() => startPrintSequence(true)}
+                                    onClick={retryPrint}
                                     className="inline-flex items-center gap-2 rounded-xl bg-primary-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-600"
                                 >
                                     <IconPrinter size={18} />
                                     Coba Cetak Lagi
                                 </button>
-                                <Link
-                                    href={route("settings.printer")}
-                                    className="ml-2 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                                >
-                                    Atur Printer
-                                </Link>
+                                {nativePrinter && (
+                                    <Link
+                                        href={route("settings.printer")}
+                                        className="ml-2 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                    >
+                                        Atur Printer
+                                    </Link>
+                                )}
+                                <div>
+                                    <Link
+                                        href={route("transactions.index")}
+                                        className="text-xs font-semibold text-slate-500 hover:text-primary-600"
+                                    >
+                                        Kembali ke kasir tanpa mencetak
+                                    </Link>
+                                </div>
                             </div>
                         )}
                     </div>

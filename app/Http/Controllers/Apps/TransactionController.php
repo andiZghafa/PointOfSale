@@ -47,6 +47,21 @@ class TransactionController extends Controller
     {
         $user = auth()->user();
         $userId = $user->id;
+        $pendingAutoPrintInvoice = session('transaction_auto_print_invoice');
+
+        if (is_string($pendingAutoPrintInvoice) && $pendingAutoPrintInvoice !== '') {
+            $pendingTransactionExists = Transaction::withSandbox()
+                ->where('invoice', $pendingAutoPrintInvoice)
+                ->where('cashier_id', $userId)
+                ->exists();
+
+            if ($pendingTransactionExists) {
+                return to_route('transactions.print', $pendingAutoPrintInvoice);
+            }
+
+            session()->forget('transaction_auto_print_invoice');
+        }
+
         $activeShift = $this->cashierShiftService->getActiveShiftForUser($userId);
         $warehouseId = $activeShift?->warehouse_id ?? $user->warehouse_id;
 
@@ -660,10 +675,10 @@ class TransactionController extends Controller
             $request->input('payment_gateway', 'cash')
         ));
 
-        if (! in_array($paymentMethod, ['cash', 'edc'], true)) {
+        if (! in_array($paymentMethod, ['cash', 'edc', 'qris'], true)) {
             return redirect()
                 ->route('transactions.index')
-                ->with('error', 'Metode pembayaran hanya Tunai atau EDC.');
+                ->with('error', 'Metode pembayaran hanya Tunai, EDC, atau QRIS.');
         }
 
         $length = 10;

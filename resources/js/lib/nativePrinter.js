@@ -222,6 +222,7 @@ export function buildSettlementReceipt(settlement, store = {}, width = 48) {
     const paymentLabels = {
         cash: "Tunai",
         edc: "EDC",
+        qris: "QRIS",
         bank_transfer: "Transfer Bank",
         midtrans: "Midtrans",
         xendit: "Xendit",

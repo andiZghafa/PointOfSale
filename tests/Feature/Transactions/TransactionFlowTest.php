@@ -205,6 +205,38 @@ class TransactionFlowTest extends TestCase
             ->assertSessionHas('error', 'Cetak ulang struk hanya dapat dilakukan oleh admin.');
     }
 
+    public function test_transaction_page_recovers_pending_auto_print_after_connection_interruption(): void
+    {
+        $cashier = $this->createCashier();
+        $shift = $this->openShiftFor($cashier);
+        $transaction = Transaction::create([
+            'cashier_id' => $cashier->id,
+            'cashier_shift_id' => $shift->id,
+            'invoice' => 'TRX-RECOVER01',
+            'cash' => 0,
+            'change' => 0,
+            'discount' => 0,
+            'grand_total' => 50000,
+            'payment_method' => 'qris',
+            'payment_status' => 'paid',
+        ]);
+
+        $this
+            ->withSession(['transaction_auto_print_invoice' => $transaction->invoice])
+            ->actingAs($cashier)
+            ->get(route('transactions.index'))
+            ->assertRedirect(route('transactions.print', $transaction->invoice));
+
+        $this
+            ->actingAs($cashier)
+            ->get(route('transactions.print', $transaction->invoice))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/Transactions/Print')
+                ->where('autoPrint', true)
+                ->where('transaction.invoice', $transaction->invoice));
+    }
+
     public function test_transaction_page_serializes_product_and_category_numeric_fields_as_integers(): void
     {
         $cashier = $this->createCashier();
@@ -394,6 +426,41 @@ class TransactionFlowTest extends TestCase
         $this->assertSame($shift->id, $transaction->cashier_shift_id);
         $this->assertNull($transaction->customer_id);
         $this->assertSame('edc', $transaction->payment_method);
+        $this->assertSame('paid', $transaction->payment_status);
+        $this->assertSame(0, (int) $transaction->cash);
+        $this->assertSame(0, (int) $transaction->change);
+        $this->assertNull($transaction->payment_url);
+        $this->assertNull($transaction->payment_reference);
+    }
+
+    public function test_cashier_can_complete_qris_payment_like_edc(): void
+    {
+        $cashier = $this->createCashier();
+        $shift = $this->openShiftFor($cashier);
+        $product = $this->createProduct();
+
+        Cart::create([
+            'cashier_id' => $cashier->id,
+            'product_id' => $product->id,
+            'qty' => 1,
+            'price' => $product->sell_price,
+        ]);
+
+        $response = $this
+            ->actingAs($cashier)
+            ->post(route('transactions.store'), [
+                'discount' => 0,
+                'cash' => 0,
+                'change' => 0,
+                'payment_method' => 'qris',
+            ]);
+
+        $transaction = Transaction::latest('id')->firstOrFail();
+
+        $response->assertRedirect(route('transactions.print', $transaction->invoice));
+        $this->assertSame($shift->id, $transaction->cashier_shift_id);
+        $this->assertNull($transaction->customer_id);
+        $this->assertSame('qris', $transaction->payment_method);
         $this->assertSame('paid', $transaction->payment_status);
         $this->assertSame(0, (int) $transaction->cash);
         $this->assertSame(0, (int) $transaction->change);

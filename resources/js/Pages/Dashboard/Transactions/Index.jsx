@@ -18,7 +18,7 @@ import HeldTransactions, {
 import useBarcodeScanner from "@/Hooks/useBarcodeScanner";
 import InitialVisual from "@/Components/InitialVisual";
 import { useAuthorization } from "@/Utils/authorization";
-import { queueTransaction } from "@/Utils/offlineDb";
+import { useOnlineStatus } from "@/Context/OnlineStatusContext";
 import {
     IconShoppingCart,
     IconReceipt,
@@ -27,6 +27,7 @@ import {
     IconTrash,
     IconCash,
     IconCreditCard,
+    IconQrcode,
     IconAlertTriangle,
     IconWallet,
 } from "@tabler/icons-react";
@@ -56,6 +57,7 @@ export default function Index({
         activeCashierShift,
     } = usePage().props;
     const { can } = useAuthorization();
+    const isOnline = useOnlineStatus();
     const canOpenShift = can("cashier-shifts-open");
 
     // State
@@ -96,6 +98,23 @@ export default function Index({
 
     // Ref for search input to enable keyboard focus
     const searchInputRef = useRef(null);
+    const wasOfflineRef = useRef(!isOnline);
+
+    useEffect(() => {
+        if (!isOnline) {
+            wasOfflineRef.current = true;
+            return;
+        }
+
+        if (wasOfflineRef.current) {
+            wasOfflineRef.current = false;
+            router.visit(route("transactions.index"), {
+                replace: true,
+                preserveState: true,
+                preserveScroll: true,
+            });
+        }
+    }, [isOnline]);
 
     useEffect(() => {
         setPricingPreview(initialPricingPreview);
@@ -110,6 +129,11 @@ export default function Index({
     // Barcode scanner integration
     const handleBarcodeScan = useCallback(
         (barcode) => {
+            if (!isOnline) {
+                toast.error("Tidak ada koneksi. Produk belum ditambahkan.");
+                return;
+            }
+
             const product = products.find(
                 (p) => p.barcode?.toLowerCase() === barcode.toLowerCase()
             );
@@ -125,7 +149,7 @@ export default function Index({
                 toast.error(`Produk tidak ditemukan: ${barcode}`);
             }
         },
-        [products]
+        [isOnline, products]
     );
 
     const { isScanning } = useBarcodeScanner(handleBarcodeScan, {
@@ -200,6 +224,11 @@ export default function Index({
     );
 
     useEffect(() => {
+        if (!isOnline) {
+            setIsLoadingPricing(false);
+            return;
+        }
+
         if (carts.length === 0) {
             setPricingPreview({
                 items: [],
@@ -252,6 +281,7 @@ export default function Index({
         calculatedDiscount,
         discountType,
         manualDiscountValue,
+        isOnline,
     ]);
 
     // Payment options
@@ -267,6 +297,11 @@ export default function Index({
                 label: "EDC",
                 description: "Pembayaran kartu melalui mesin EDC.",
             },
+            {
+                value: "qris",
+                label: "QRIS",
+                description: "Pembayaran QRIS yang dikonfirmasi langsung oleh kasir.",
+            },
         ],
         []
     );
@@ -279,6 +314,11 @@ export default function Index({
     }, [isCashPayment, payable]);
 
     const handleOpenShift = () => {
+        if (!isOnline) {
+            toast.error("Tidak ada koneksi. Sambungkan internet untuk membuka shift.");
+            return;
+        }
+
         router.post(route("cashier-shifts.store"), {
             opening_cash: Number(openingCashInput || 0),
             notes: shiftNotesInput,
@@ -289,6 +329,10 @@ export default function Index({
     // Handle add product to cart
     const handleAddToCart = async (product) => {
         if (!product?.id) return;
+        if (!isOnline) {
+            toast.error("Tidak ada koneksi. Keranjang tidak diubah.");
+            return;
+        }
 
         setAddingProductId(product.id);
 
@@ -318,6 +362,10 @@ export default function Index({
 
     const handleUpdateQty = (cartId, newQty) => {
         if (newQty < 1) return;
+        if (!isOnline) {
+            toast.error("Tidak ada koneksi. Quantity tidak diubah.");
+            return;
+        }
         setUpdatingCartId(cartId);
 
         router.patch(
@@ -347,6 +395,10 @@ export default function Index({
     const handleHoldCart = async (label = null) => {
         if (carts.length === 0) {
             toast.error("Keranjang kosong");
+            return;
+        }
+        if (!isOnline) {
+            toast.error("Tidak ada koneksi. Open bill belum disimpan.");
             return;
         }
 
@@ -421,6 +473,11 @@ export default function Index({
 
     // Handle remove from cart
     const handleRemoveFromCart = (cartId) => {
+        if (!isOnline) {
+            toast.error("Tidak ada koneksi. Item tidak dihapus.");
+            return;
+        }
+
         setRemovingItemId(cartId);
 
         router.delete(route("transactions.destroyCart", cartId), {
@@ -448,28 +505,14 @@ export default function Index({
             return;
         }
 
-        setIsSubmitting(true);
-
-        if (!navigator.onLine) {
-            const payload = {
-                discount,
-                discount_type: discountType,
-                discount_value: manualDiscountValue,
-                grand_total: payable,
-                cash: isCashPayment ? cash : payable,
-                payment_method: paymentMethod,
-                remarks: remarksInput || null,
-            };
-            queueTransaction(payload).then(() => {
-                setCarts([]);
-                setPricingPreview(initialPricingPreview);
-                setRemarksInput("");
-                setRemarksEnabled(false);
-                toast.success("Transaksi disimpan offline. Akan dikirim saat online.");
-            });
-            setIsSubmitting(false);
+        if (!isOnline) {
+            toast.error(
+                "Koneksi terputus. Keranjang tetap aman; sambungkan internet lalu coba lagi."
+            );
             return;
         }
+
+        setIsSubmitting(true);
 
         router.post(
             route("transactions.store"),
@@ -838,7 +881,7 @@ export default function Index({
                                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
                                     Metode Pembayaran
                                 </label>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-3 gap-2">
                                     {paymentOptions.map((method) => (
                                         <button
                                             key={method.value}
@@ -860,6 +903,8 @@ export default function Index({
                                             >
                                                 {method.value === "cash" ? (
                                                     <IconCash size={16} />
+                                                ) : method.value === "qris" ? (
+                                                    <IconQrcode size={16} />
                                                 ) : (
                                                     <IconCreditCard size={16} />
                                                 )}
@@ -1196,17 +1241,24 @@ export default function Index({
                                 !carts.length ||
                                 (paymentMethod === "cash" && cash < payable) ||
                                 isLoadingPricing ||
-                                isSubmitting
+                                isSubmitting ||
+                                !isOnline
                             }
                             className={`w-full h-12 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
                                 carts.length &&
                                 (paymentMethod !== "cash" || cash >= payable)
                                     && !isLoadingPricing
+                                    && isOnline
                                     ? "bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white shadow-lg shadow-primary-500/30"
                                     : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                             }`}
                         >
-                            {isSubmitting || isLoadingPricing ? (
+                            {!isOnline ? (
+                                <>
+                                    <IconAlertTriangle size={18} />
+                                    Menunggu Koneksi
+                                </>
+                            ) : isSubmitting || isLoadingPricing ? (
                                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                             ) : (
                                 <>

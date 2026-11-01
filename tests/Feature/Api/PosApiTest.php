@@ -248,6 +248,33 @@ class PosApiTest extends TestCase
         $this->assertDatabaseCount('carts', 0);
     }
 
+    public function test_checkout_qris_is_paid_without_payment_gateway(): void
+    {
+        $this->openShift();
+
+        $this->postJson('/api/v1/pos/cart', [
+            'product_id' => $this->product->id,
+            'qty' => 1,
+        ]);
+
+        $this->postJson('/api/v1/pos/checkout', [
+            'payment_method' => 'qris',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.payment_method', 'qris')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.cash', 0)
+            ->assertJsonPath('data.change', 0);
+
+        $this->assertDatabaseHas('transactions', [
+            'cashier_id' => $this->cashier->id,
+            'payment_method' => 'qris',
+            'payment_status' => 'paid',
+            'cash' => 0,
+            'change' => 0,
+        ]);
+    }
+
     public function test_unlimited_stock_product_stays_available_and_is_not_decremented(): void
     {
         $this->product->update([

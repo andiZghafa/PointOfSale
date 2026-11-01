@@ -7,6 +7,7 @@ import {
     IconCheck,
     IconAlertCircle,
     IconBuildingBank,
+    IconQrcode,
 } from "@tabler/icons-react";
 
 const formatPrice = (value = 0) =>
@@ -41,6 +42,7 @@ function QuickAmountButton({ amount, onClick, isSelected }) {
 function PaymentMethodCard({ method, isSelected, onClick }) {
     const getIcon = () => {
         if (method.value === "cash") return IconCash;
+        if (method.value === "qris") return IconQrcode;
         if (method.value === "bank_transfer") return IconBuildingBank;
         return IconCreditCard;
     };
@@ -128,6 +130,7 @@ export default function PaymentPanel({
     isSubmitting = false,
     hasItems = false,
     selectedCustomer = null,
+    isOnline = true,
     className = "",
 }) {
     // Quick amount options
@@ -146,16 +149,18 @@ export default function PaymentPanel({
         selectedCustomer &&
         (isCashPayment ? cash >= payable : true) &&
         (isBankTransfer ? selectedBankAccount !== null : true) &&
+        isOnline &&
         !isSubmitting;
 
     // Submit label
     const submitLabel = useMemo(() => {
         if (!hasItems) return "Keranjang Kosong";
+        if (!isOnline) return "Menunggu Koneksi";
         if (!selectedCustomer) return "Pilih Pelanggan";
         if (isCashPayment && remaining > 0)
             return `Kurang ${formatPrice(remaining)}`;
         return "Selesaikan Transaksi";
-    }, [hasItems, selectedCustomer, isCashPayment, remaining]);
+    }, [hasItems, isOnline, selectedCustomer, isCashPayment, remaining]);
 
     return (
         <div className={`flex flex-col h-full ${className}`}>
@@ -496,8 +501,8 @@ export default function PaymentPanel({
                                 className="text-warning-500 flex-shrink-0 mt-0.5"
                             />
                             <p className="text-sm text-warning-700 dark:text-warning-400">
-                                Tautan pembayaran akan muncul di halaman invoice
-                                setelah transaksi dibuat.
+                                Pastikan pembayaran {paymentMethod.toUpperCase()} sudah
+                                diterima sebelum menyelesaikan transaksi.
                             </p>
                         </div>
                     </div>

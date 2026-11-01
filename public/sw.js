@@ -1,4 +1,5 @@
-const CACHE_NAME = "pos-cache-v2";
+const CACHE_NAME = "pos-cache-v3";
+const OFFLINE_PAGE = "/offline.html";
 const MASTER_API_PATTERNS = [
     "/products",
     "/customers",
@@ -8,6 +9,9 @@ const MASTER_API_PATTERNS = [
 ];
 
 self.addEventListener("install", (event) => {
+    event.waitUntil(
+        caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_PAGE)),
+    );
     self.skipWaiting();
 });
 
@@ -48,8 +52,19 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    // Network-first for transaction API
-    if (url.pathname.includes("/transactions/")) {
+    const isTransactionRequest =
+        url.pathname === "/dashboard/transactions" ||
+        url.pathname.startsWith("/dashboard/transactions/");
+
+    // Network-first for transaction pages and actions
+    if (isTransactionRequest) {
+        if (event.request.mode === "navigate") {
+            event.respondWith(
+                fetch(event.request).catch(() => caches.match(OFFLINE_PAGE)),
+            );
+            return;
+        }
+
         event.respondWith(
             fetch(event.request).catch(
                 () =>

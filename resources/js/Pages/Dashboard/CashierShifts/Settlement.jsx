@@ -36,6 +36,7 @@ const dateTime = (value) => {
 const paymentLabels = {
     cash: "Tunai",
     edc: "EDC",
+    qris: "QRIS",
     bank_transfer: "Transfer Bank",
     midtrans: "Midtrans",
     xendit: "Xendit",

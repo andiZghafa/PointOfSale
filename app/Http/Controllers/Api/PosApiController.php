@@ -522,16 +522,18 @@ class PosApiController extends Controller
             'shipping_cost' => ['nullable', 'integer', 'min:0'],
             'redeem_points' => ['nullable', 'integer', 'min:0'],
             'cash' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'in:cash,bank_transfer,midtrans,xendit,pay_later'],
+            'payment_method' => ['nullable', 'in:cash,edc,qris,bank_transfer,midtrans,xendit,pay_later'],
             'bank_account_id' => ['nullable', 'integer', 'exists:bank_accounts,id'],
             'due_date' => ['nullable', 'date', 'required_if:payment_method,pay_later'],
             'customer_npwp' => ['nullable', 'string', 'max:50'],
             'remarks' => ['nullable', 'string', 'max:20'],
         ]);
 
-        $isPayLater = $validated['payment_method'] === 'pay_later';
-        $paymentGateway = ! $isPayLater && $validated['payment_method'] !== 'cash'
-            ? $validated['payment_method']
+        $paymentMethod = $validated['payment_method'] ?? 'cash';
+        $isPayLater = $paymentMethod === 'pay_later';
+        $isDirectNonCash = in_array($paymentMethod, ['edc', 'qris'], true);
+        $paymentGateway = ! $isPayLater && ! $isDirectNonCash && $paymentMethod !== 'cash'
+            ? $paymentMethod
             : null;
 
         if ($isPayLater && ! $request->filled('due_date')) {
@@ -546,7 +548,7 @@ class PosApiController extends Controller
         }
 
         $invoice = 'TRX-'.Str::upper(Str::random(10));
-        $isCashPayment = ! $paymentGateway && ! $isPayLater;
+        $isCashPayment = $paymentMethod === 'cash';
         $cashAmount = $isCashPayment ? max(0, (int) $validated['cash'] ?? 0) : 0;
         $customer = isset($validated['customer_id']) ? Customer::find($validated['customer_id']) : null;
         $voucher = isset($validated['customer_voucher_id']) ? CustomerVoucher::find($validated['customer_voucher_id']) : null;
@@ -556,7 +558,8 @@ class PosApiController extends Controller
 
         try {
             $transaction = DB::transaction(function () use (
-                $request, $invoice, $cashAmount, $paymentGateway, $isCashPayment, $isPayLater,
+                $request, $invoice, $cashAmount, $paymentGateway, $paymentMethod, $isCashPayment,
+                $isDirectNonCash, $isPayLater,
                 $manualDiscount, $shippingCost, $requestedRedeemPoints, $customer, $voucher, $validated
             ) {
                 $activeShift = $this->cashierShiftService->requireActiveShiftForUser(
@@ -618,8 +621,10 @@ class PosApiController extends Controller
                     'remarks' => filled($validated['remarks'] ?? null)
                         ? trim($validated['remarks'])
                         : null,
-                    'payment_method' => $isPayLater ? 'pay_later' : ($paymentGateway ?: 'cash'),
-                    'payment_status' => $isCashPayment ? 'paid' : ($isPayLater ? 'unpaid' : 'pending'),
+                    'payment_method' => $paymentMethod,
+                    'payment_status' => ($isCashPayment || $isDirectNonCash)
+                        ? 'paid'
+                        : ($isPayLater ? 'unpaid' : 'pending'),
                     'bank_account_id' => $paymentGateway === 'bank_transfer' ? ($validated['bank_account_id'] ?? null) : null,
                     'tax_rate' => data_get($checkoutPreview, 'summary.tax_rate'),
                     'tax_total' => data_get($checkoutPreview, 'summary.tax_total', 0),

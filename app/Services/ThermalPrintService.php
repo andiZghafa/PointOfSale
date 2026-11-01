@@ -63,8 +63,8 @@ class ThermalPrintService
             if (($transaction->change ?? 0) > 0) {
                 $lines[] = $this->leftRight('Kembali', number_format((int) $transaction->change, 0, ',', '.'), $maxWidth);
             }
-        } elseif ($transaction->payment_method === 'edc') {
-            $lines[] = $this->leftRight('EDC', number_format((int) $transaction->grand_total, 0, ',', '.'), $maxWidth);
+        } elseif (in_array($transaction->payment_method, ['edc', 'qris'], true)) {
+            $lines[] = $this->leftRight(strtoupper($transaction->payment_method), number_format((int) $transaction->grand_total, 0, ',', '.'), $maxWidth);
         }
 
         $lines[] = $this->line($maxWidth);

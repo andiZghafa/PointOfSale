@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#9fbb3c">
+    <title>Koneksi Terputus - IDM Point of Sale</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: #f1f5f9;
+            color: #1e293b;
+            font-family: Arial, sans-serif;
+        }
+        main {
+            width: min(100%, 460px);
+            padding: 32px;
+            border: 1px solid #e2e8f0;
+            border-radius: 24px;
+            background: white;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, .08);
+        }
+        .icon {
+            display: grid;
+            place-items: center;
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 20px;
+            border-radius: 18px;
+            background: #f1f6df;
+            color: #71851f;
+            font-size: 30px;
+        }
+        h1 { margin: 0 0 10px; font-size: 24px; }
+        p { margin: 0; color: #64748b; line-height: 1.6; }
+        button {
+            width: 100%;
+            margin-top: 24px;
+            padding: 13px 18px;
+            border: 0;
+            border-radius: 14px;
+            background: #9fbb3c;
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="icon">!</div>
+        <h1>Koneksi internet terputus</h1>
+        <p>Transaksi dan keranjang yang sudah tersimpan tetap aman. Sambungkan internet, lalu muat ulang untuk melanjutkan dan mencetak struk yang tertunda.</p>
+        <button type="button" onclick="window.location.reload()">Coba Muat Ulang</button>
+    </main>
+</body>
+</html>

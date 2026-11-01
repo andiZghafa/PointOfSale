@@ -246,7 +246,7 @@ export default function POSLayout({ children }) {
 
             {!isOnline && (
                 <div className="bg-amber-500 text-white text-center text-xs font-medium py-1 px-4">
-                    Transaksi disimpan offline — akan dikirim saat online kembali
+                    Koneksi terputus — keranjang tetap aman. Sambungkan internet untuk melanjutkan transaksi.
                 </div>
             )}
 
