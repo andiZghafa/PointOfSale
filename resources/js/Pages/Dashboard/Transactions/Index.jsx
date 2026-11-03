@@ -639,9 +639,9 @@ export default function Index({
         <>
             <Head title="Transaksi" />
 
-            <div className="h-[calc(100vh-4rem)] flex flex-col lg:flex-row">
-                {/* Mobile Tab Switcher */}
-                <div className="lg:hidden flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="h-[calc(100vh-4rem)] flex flex-col md:flex-row">
+                {/* Phone-only switcher. Tablet and desktop always show products + cart together. */}
+                <div className="md:hidden flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                     <button
                         onClick={() => setMobileView("products")}
                         className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors ${
@@ -677,7 +677,7 @@ export default function Index({
                 <div
                     className={`flex-1 bg-slate-100 dark:bg-slate-950 overflow-hidden ${
                         mobileView !== "products"
-                            ? "hidden lg:flex lg:flex-col"
+                            ? "hidden md:flex md:flex-col"
                             : "flex flex-col"
                     }`}
                 >
@@ -701,8 +701,8 @@ export default function Index({
 
                 {/* Right Panel - Cart & Payment */}
                 <div
-                    className={`w-full lg:w-[420px] xl:w-[480px] flex flex-col bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 min-h-0 overflow-hidden ${
-                        mobileView !== "cart" ? "hidden lg:flex" : "flex"
+                    className={`w-full md:w-[42%] md:min-w-[340px] lg:w-[420px] xl:w-[480px] flex flex-col bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 min-h-0 overflow-hidden ${
+                        mobileView !== "cart" ? "hidden md:flex" : "flex"
                     }`}
                     style={{ height: "calc(100vh - 4rem)" }}
                 >

@@ -286,6 +286,7 @@ public class EscPosPrinterPlugin extends Plugin {
 
         int copies = Math.max(1, Math.min(5, call.getInt("copies", 1)));
         boolean cut = call.getBoolean("cut", true);
+        boolean compact = call.getBoolean("compact", false);
 
         printQueue.execute(() -> {
             BluetoothSocket socket = null;
@@ -319,6 +320,9 @@ public class EscPosPrinterPlugin extends Plugin {
                 Charset charset = Charset.forName("CP437");
                 for (int copy = 0; copy < copies; copy++) {
                     output.write(new byte[] { 0x1B, 0x40 }); // ESC @ initialize
+                    if (compact) {
+                        output.write(new byte[] { 0x1B, 0x4D, 0x01 }); // ESC M 1: Font B (small)
+                    }
                     output.write(text.getBytes(charset));
                     output.write(new byte[] { 0x0A, 0x0A, 0x0A });
                     if (cut) {

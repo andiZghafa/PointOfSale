@@ -320,10 +320,10 @@ export function KitchenReceipt({ transaction }) {
 
     return (
         <div
-            className="kitchen-receipt font-mono text-sm font-bold leading-tight"
+            className="kitchen-receipt font-mono text-xs font-bold leading-tight"
             style={{ width: "58mm", padding: "2mm" }}
         >
-            <p className="mb-1 text-center text-base font-black">STRUK DAPUR</p>
+            <p className="mb-1 text-center text-sm font-black">STRUK DAPUR</p>
             <pre className="whitespace-pre-wrap">{line}</pre>
             <div className="my-1 space-y-1">
                 <div className="flex justify-between">
@@ -346,10 +346,10 @@ export function KitchenReceipt({ transaction }) {
             <div className="my-2 space-y-3">
                 {items.map((item, index) => (
                     <div key={item.id || index}>
-                        <p className="break-words text-base font-black">
+                        <p className="break-words text-sm font-black">
                             {item.product?.title || "Produk"}
                         </p>
-                        <p className="mt-1 text-sm">Jumlah: {item.kitchen_print_qty}</p>
+                        <p className="mt-1 text-xs">Jumlah: {item.kitchen_print_qty}</p>
                     </div>
                 ))}
             </div>
@@ -366,14 +366,14 @@ export function KitchenReceipt({ transaction }) {
                     .kitchen-receipt {
                         width: 58mm !important;
                         padding: 0 !important;
-                        font-size: 9pt !important;
-                        line-height: 1.1 !important;
+                        font-size: 7pt !important;
+                        line-height: 1.05 !important;
                     }
                     .kitchen-receipt pre { margin: 0 !important; line-height: 0.9 !important; }
                     .kitchen-receipt > div { margin-top: 2px !important; margin-bottom: 2px !important; }
                     .kitchen-receipt .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 3px !important; }
-                    .kitchen-receipt .text-base { font-size: 10pt !important; }
-                    .kitchen-receipt .text-sm { font-size: 9pt !important; }
+                    .kitchen-receipt .text-sm { font-size: 8pt !important; }
+                    .kitchen-receipt .text-xs { font-size: 7pt !important; }
                     .kitchen-receipt .mt-1 { margin-top: 1px !important; }
                 }
             `}</style>

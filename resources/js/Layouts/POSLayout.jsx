@@ -210,10 +210,12 @@ export default function POSLayout({ children }) {
                         {activeCashierShift && (
                             <Link
                                 href={route("cashier-shifts.show", activeCashierShift.id)}
-                                className="hidden lg:flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+                                className="hidden md:flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+                                title="Lihat detail atau tutup shift"
                             >
                                 <IconWallet size={16} />
-                                <span>
+                                <span className="xl:hidden">Tutup Shift</span>
+                                <span className="hidden xl:inline">
                                     Shift aktif •{" "}
                                     {new Intl.NumberFormat("id-ID").format(
                                         activeCashierShift.expected_cash || 0
@@ -286,6 +288,15 @@ export default function POSLayout({ children }) {
                                 >
                                     <IconHome size={20} />
                                     <span className="font-medium">Dashboard</span>
+                                </Link>
+                            )}
+                            {activeCashierShift && (
+                                <Link
+                                    href={route("cashier-shifts.show", activeCashierShift.id)}
+                                    className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-emerald-700 transition-colors hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+                                >
+                                    <IconWallet size={20} />
+                                    <span className="font-medium">Detail / Tutup Shift</span>
                                 </Link>
                             )}
                             <Link

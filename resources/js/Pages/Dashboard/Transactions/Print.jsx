@@ -128,11 +128,11 @@ export default function Print({
                         );
 
                         if (kitchenEnabled) {
-                            const kitchen = buildKitchenReceipt(transaction, 32);
+                            const kitchen = buildKitchenReceipt(transaction, 36);
                             if (kitchen.hasItems) {
                                 printPhaseRef.current = "kitchen";
                                 setPrintPhase("kitchen");
-                                await printNativeText(kitchen.text);
+                                await printNativeText(kitchen.text, { compact: true });
                             }
                         }
 
