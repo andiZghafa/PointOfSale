@@ -26,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class TransactionController extends Controller
@@ -750,10 +751,13 @@ class TransactionController extends Controller
                 ->where('cashier_id', auth()->user()->id)
                 ->where('warehouse_id', $activeShift->warehouse_id)
                 ->active()
+                ->lockForUpdate()
                 ->get();
 
             if ($carts->isEmpty()) {
-                abort(422, 'Keranjang kosong.');
+                throw ValidationException::withMessages([
+                    'checkout' => 'Transaksi sudah diproses atau keranjang sudah kosong. Silakan cek riwayat transaksi.',
+                ]);
             }
 
             $invalidCart = $carts->first(fn (Cart $cart) => $activeShift->warehouse_id
@@ -761,7 +765,9 @@ class TransactionController extends Controller
             );
 
             if ($invalidCart) {
-                abort(422, 'Keranjang memuat produk yang tidak tersedia pada outlet ini.');
+                throw ValidationException::withMessages([
+                    'checkout' => 'Keranjang memuat produk yang tidak tersedia pada outlet ini.',
+                ]);
             }
 
             $pricingPreview = $this->pricingService->previewCart($carts, $customer);
