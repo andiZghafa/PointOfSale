@@ -492,6 +492,45 @@ class TransactionFlowTest extends TestCase
         $this->assertNull($transaction->payment_reference);
     }
 
+    public function test_repeated_checkout_request_returns_a_friendly_error_without_duplicate_transaction(): void
+    {
+        $cashier = $this->createCashier();
+        $this->openShiftFor($cashier);
+        $product = $this->createProduct();
+
+        Cart::create([
+            'cashier_id' => $cashier->id,
+            'product_id' => $product->id,
+            'qty' => 1,
+            'price' => $product->sell_price,
+        ]);
+
+        $payload = [
+            'discount' => 0,
+            'cash' => 0,
+            'change' => 0,
+            'payment_method' => 'qris',
+        ];
+
+        $this
+            ->actingAs($cashier)
+            ->post(route('transactions.store'), $payload)
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('transactions', 1);
+
+        $this
+            ->from(route('transactions.index'))
+            ->actingAs($cashier)
+            ->post(route('transactions.store'), $payload)
+            ->assertRedirect(route('transactions.index'))
+            ->assertSessionHasErrors([
+                'checkout' => 'Transaksi sudah diproses atau keranjang sudah kosong. Silakan cek riwayat transaksi.',
+            ]);
+
+        $this->assertDatabaseCount('transactions', 1);
+    }
+
     protected function createCashier(): User
     {
         $user = User::factory()->create();

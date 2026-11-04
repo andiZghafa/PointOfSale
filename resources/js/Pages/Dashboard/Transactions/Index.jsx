@@ -108,6 +108,7 @@ export default function Index({
     const wasOfflineRef = useRef(!isOnline);
     const addingProductIdsRef = useRef(new Set());
     const cartsRef = useRef(initialCarts);
+    const checkoutSubmittingRef = useRef(false);
 
     useEffect(() => {
         if (!isOnline) {
@@ -579,6 +580,8 @@ export default function Index({
 
     // Handle submit transaction
     const handleSubmitTransaction = () => {
+        if (checkoutSubmittingRef.current || isSubmitting) return;
+
         if (carts.length === 0) {
             toast.error("Keranjang masih kosong");
             return;
@@ -596,6 +599,7 @@ export default function Index({
             return;
         }
 
+        checkoutSubmittingRef.current = true;
         setIsSubmitting(true);
 
         router.post(
@@ -617,12 +621,20 @@ export default function Index({
                     setPaymentMethod("cash");
                     setRemarksInput("");
                     setRemarksEnabled(false);
-                    setIsSubmitting(false);
                     toast.success("Transaksi berhasil!");
                 },
-                onError: () => {
+                onError: (errors) => {
+                    const message =
+                        errors?.checkout ||
+                        errors?.shift ||
+                        Object.values(errors || {})[0] ||
+                        "Gagal menyimpan transaksi";
+
+                    toast.error(message);
+                },
+                onFinish: () => {
+                    checkoutSubmittingRef.current = false;
                     setIsSubmitting(false);
-                    toast.error("Gagal menyimpan transaksi");
                 },
             }
         );
@@ -1355,6 +1367,7 @@ export default function Index({
 
                         {/* Submit Button - Always visible */}
                         <button
+                            type="button"
                             onClick={handleSubmitTransaction}
                             disabled={
                                 !carts.length ||
