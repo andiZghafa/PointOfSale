@@ -287,6 +287,10 @@ public class EscPosPrinterPlugin extends Plugin {
         int copies = Math.max(1, Math.min(5, call.getInt("copies", 1)));
         boolean cut = call.getBoolean("cut", true);
         boolean compact = call.getBoolean("compact", false);
+        double fontSize = Math.max(
+            4.5,
+            Math.min(10.0, call.getDouble("fontSize", compact ? 5.5 : 8.0))
+        );
 
         printQueue.execute(() -> {
             BluetoothSocket socket = null;
@@ -320,8 +324,13 @@ public class EscPosPrinterPlugin extends Plugin {
                 Charset charset = Charset.forName("CP437");
                 for (int copy = 0; copy < copies; copy++) {
                     output.write(new byte[] { 0x1B, 0x40 }); // ESC @ initialize
-                    if (compact) {
+                    if (fontSize <= 6.0) {
                         output.write(new byte[] { 0x1B, 0x4D, 0x01 }); // ESC M 1: Font B (small)
+                        output.write(new byte[] { 0x0F }); // SI: condensed character mode
+                        output.write(new byte[] { 0x1B, 0x33, 0x12 }); // ESC 3 18: compact line spacing
+                    } else if (fontSize <= 7.5) {
+                        output.write(new byte[] { 0x1B, 0x4D, 0x01 }); // ESC M 1: Font B (small)
+                        output.write(new byte[] { 0x1B, 0x33, 0x16 }); // ESC 3 22: small line spacing
                     }
                     output.write(text.getBytes(charset));
                     output.write(new byte[] { 0x0A, 0x0A, 0x0A });

@@ -152,6 +152,7 @@ class TransactionController extends Controller
             'allowed_discount_types' => $warehouse?->allowed_discount_types ?? 'both',
             'receipt_paper_size' => $warehouse?->receipt_paper_size ?? '80mm',
             'kitchen_receipt_enabled' => (bool) ($warehouse?->kitchen_receipt_enabled ?? true),
+            'receipt_font_size' => (float) ($warehouse?->receipt_font_size ?? 5.5),
         ];
 
         return Inertia::render('Dashboard/Transactions/Index', [
@@ -255,14 +256,23 @@ class TransactionController extends Controller
      */
     public function addToCart(Request $request)
     {
+        $validated = $request->validate([
+            'product_id' => ['required', 'integer'],
+            'qty' => ['required', 'integer', 'min:1'],
+            'unit_id' => ['nullable', 'integer'],
+        ]);
         $activeShift = $this->cashierShiftService->getActiveShiftForUser(auth()->user()->id);
         $warehouseId = $activeShift?->warehouse_id;
 
-        $product = Product::whereId($request->product_id)
+        $product = Product::whereId($validated['product_id'])
             ->when($warehouseId, fn ($query) => $query->sellableAtWarehouse($warehouseId))
             ->first();
 
         if (! $product) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Produk tidak tersedia pada outlet ini.'], 422);
+            }
+
             return redirect()->back()->with('error', 'Produk tidak tersedia pada outlet ini.');
         }
 
@@ -279,6 +289,10 @@ class TransactionController extends Controller
                     $whProduct = $component->warehouses()->where('warehouse_id', $warehouseId)->first();
                     $avail = $whProduct?->pivot->stock ?? 0;
                     if ($avail < $needed) {
+                        if ($request->expectsJson()) {
+                            return response()->json(['message' => "Stok {$component->title} tidak mencukupi."], 422);
+                        }
+
                         return redirect()->back()->with('error', "Stok {$component->title} tidak mencukupi.");
                     }
                 }
@@ -297,6 +311,10 @@ class TransactionController extends Controller
                 : (int) $product->stock;
 
             if (! $product->unlimited_stock && $availableStock < $baseQty) {
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => 'Stok tidak mencukupi.'], 422);
+                }
+
                 return redirect()->back()->with('error', 'Stok tidak mencukupi.');
             }
 
@@ -316,7 +334,7 @@ class TransactionController extends Controller
             $cart->price = $sellPrice * $cart->qty;
             $cart->save();
         } else {
-            Cart::create([
+            $cart = Cart::create([
                 'cashier_id' => auth()->user()->id,
                 'warehouse_id' => $warehouseId,
                 'product_id' => $request->product_id,
@@ -324,6 +342,13 @@ class TransactionController extends Controller
                 'conversion_factor' => $conversionFactor,
                 'qty' => $request->qty,
                 'price' => $sellPrice * $request->qty,
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Produk berhasil ditambahkan.',
+                'cart' => $cart->fresh()->load('product'),
             ]);
         }
 
@@ -923,6 +948,7 @@ class TransactionController extends Controller
             'tenantSettings' => [
                 'receipt_paper_size' => $paperSize,
                 'kitchen_receipt_enabled' => $kitchenEnabled,
+                'receipt_font_size' => (float) ($transaction->warehouse?->receipt_font_size ?? 5.5),
             ],
         ]);
     }

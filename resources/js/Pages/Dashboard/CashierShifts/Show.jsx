@@ -18,6 +18,12 @@ const formatCurrency = (value = 0) =>
         minimumFractionDigits: 0,
     }).format(value);
 
+const formatThousandsInput = (value = "") => {
+    const digits = String(value).replace(/\D/g, "");
+
+    return digits ? Number(digits).toLocaleString("id-ID") : "";
+};
+
 const formatDateTime = (value) => {
     if (!value) return "-";
 
@@ -242,10 +248,12 @@ export default function Show({ cashierShift, canForceClose = false }) {
                                     <div>
                                         <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">Kas Fisik Aktual</label>
                                         <input
-                                            type="number"
-                                            min="0"
-                                            value={actualCash}
-                                            onChange={(event) => setActualCash(event.target.value)}
+                                            type="text"
+                                            inputMode="numeric"
+                                            value={formatThousandsInput(actualCash)}
+                                            onChange={(event) =>
+                                                setActualCash(event.target.value.replace(/\D/g, ""))
+                                            }
                                             className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                         />
                                         {errors?.actual_cash && (

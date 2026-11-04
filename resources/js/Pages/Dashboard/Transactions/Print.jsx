@@ -24,7 +24,7 @@ const hasKitchenItems = (transaction) =>
         return Number(item.kitchen_print_qty) > 0;
     });
 
-function ReceiptBatch({ transaction, store, printPhase, paperSize }) {
+function ReceiptBatch({ transaction, store, printPhase, paperSize, receiptFontSize }) {
     return (
         <div className="receipt-print-batch">
             {printPhase === "transaction" ? (
@@ -37,11 +37,12 @@ function ReceiptBatch({ transaction, store, printPhase, paperSize }) {
                         storeEmail={store.email}
                         storeWebsite={store.website}
                         paperSize={paperSize}
+                        fontSize={receiptFontSize}
                     />
                 </section>
             ) : (
                 <section className="receipt-print-page receipt-kitchen-page">
-                    <KitchenReceipt transaction={transaction} />
+                    <KitchenReceipt transaction={transaction} fontSize={receiptFontSize} />
                 </section>
             )}
         </div>
@@ -63,6 +64,11 @@ export default function Print({
         tenantSettings?.kitchen_receipt_enabled ??
         transaction?.warehouse?.kitchen_receipt_enabled ??
         true;
+    const receiptFontSize = Math.min(
+        10,
+        Math.max(4.5, Number(tenantSettings?.receipt_font_size) || 5.5)
+    );
+    const kitchenColumns = receiptFontSize <= 6 ? 42 : receiptFontSize <= 7.5 ? 36 : 32;
     const printStarted = useRef(false);
     const printKitchen = kitchenEnabled && hasKitchenItems(transaction);
     const nativePrinter = isNativePrinterAvailable();
@@ -124,15 +130,22 @@ export default function Print({
                         printPhaseRef.current = "transaction";
                         setPrintPhase("transaction");
                         await printNativeText(
-                            buildTransactionReceipt(transaction, store, cols)
+                            buildTransactionReceipt(transaction, store, cols),
+                            {
+                                compact: receiptFontSize < 8,
+                                fontSize: receiptFontSize,
+                            }
                         );
 
                         if (kitchenEnabled) {
-                            const kitchen = buildKitchenReceipt(transaction, 36);
+                            const kitchen = buildKitchenReceipt(transaction, kitchenColumns);
                             if (kitchen.hasItems) {
                                 printPhaseRef.current = "kitchen";
                                 setPrintPhase("kitchen");
-                                await printNativeText(kitchen.text, { compact: true });
+                                await printNativeText(kitchen.text, {
+                                    compact: receiptFontSize < 8,
+                                    fontSize: receiptFontSize,
+                                });
                             }
                         }
 
@@ -160,7 +173,7 @@ export default function Print({
 
             printCurrentPhase("transaction");
         },
-        [kitchenEnabled, nativePrinter, paperSize, printCurrentPhase, store, transaction]
+        [kitchenColumns, kitchenEnabled, nativePrinter, paperSize, printCurrentPhase, receiptFontSize, store, transaction]
     );
 
     useEffect(() => {
@@ -218,12 +231,12 @@ export default function Print({
                 .receipt-print-batch { display: none; }
 
                 @media print {
-                    @page { size: ${printPhase === "kitchen" ? "58mm" : paperSize} auto; margin: 0; }
+                    @page { size: ${printPhase === "kitchen" ? "57mm" : paperSize} auto; margin: 0; }
                     html, body { margin: 0 !important; padding: 0 !important; background: white !important; }
                     .receipt-screen { display: none !important; }
-                    .receipt-print-batch { display: block !important; width: ${printPhase === "kitchen" ? "58mm" : paperSize}; }
+                    .receipt-print-batch { display: block !important; width: ${printPhase === "kitchen" ? "57mm" : paperSize}; }
                     .receipt-print-page {
-                        width: ${printPhase === "kitchen" ? "58mm" : paperSize};
+                        width: ${printPhase === "kitchen" ? "57mm" : paperSize};
                         min-height: 1px;
                     }
                     .receipt-kitchen-page { display: flex; justify-content: flex-start; }
@@ -323,6 +336,7 @@ export default function Print({
                                         storeEmail={store.email}
                                         storeWebsite={store.website}
                                         paperSize={paperSize}
+                                        fontSize={receiptFontSize}
                                     />
                                 </div>
                             </section>
@@ -333,7 +347,10 @@ export default function Print({
                                         Struk Dapur
                                     </h2>
                                     <div className="overflow-x-auto">
-                                        <KitchenReceipt transaction={transaction} />
+                                        <KitchenReceipt
+                                            transaction={transaction}
+                                            fontSize={receiptFontSize}
+                                        />
                                     </div>
                                 </section>
                             )}
@@ -347,6 +364,7 @@ export default function Print({
                 store={store}
                 printPhase={printPhase}
                 paperSize={paperSize}
+                receiptFontSize={receiptFontSize}
             />
         </>
     );

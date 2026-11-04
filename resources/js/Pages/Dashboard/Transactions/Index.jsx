@@ -39,8 +39,14 @@ const formatPrice = (value = 0) =>
         minimumFractionDigits: 0,
     });
 
+const formatThousandsInput = (value = "") => {
+    const digits = String(value).replace(/\D/g, "");
+
+    return digits ? Number(digits).toLocaleString("id-ID") : "";
+};
+
 export default function Index({
-    carts = [],
+    carts: initialCarts = [],
     carts_total = 0,
     heldCarts = [],
     activeHoldSession = null,
@@ -69,7 +75,8 @@ export default function Index({
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCategory, setSelectedCategory] = useState(null);
     const [isSearching, setIsSearching] = useState(false);
-    const [addingProductId, setAddingProductId] = useState(null);
+    const [carts, setCarts] = useState(initialCarts);
+    const [addingProductIds, setAddingProductIds] = useState([]);
     const [removingItemId, setRemovingItemId] = useState(null);
     const [pricingPreview, setPricingPreview] = useState(initialPricingPreview);
     const [isLoadingPricing, setIsLoadingPricing] = useState(false);
@@ -99,6 +106,8 @@ export default function Index({
     // Ref for search input to enable keyboard focus
     const searchInputRef = useRef(null);
     const wasOfflineRef = useRef(!isOnline);
+    const addingProductIdsRef = useRef(new Set());
+    const cartsRef = useRef(initialCarts);
 
     useEffect(() => {
         if (!isOnline) {
@@ -119,6 +128,14 @@ export default function Index({
     useEffect(() => {
         setPricingPreview(initialPricingPreview);
     }, [initialPricingPreview]);
+
+    useEffect(() => {
+        setCarts(initialCarts);
+    }, [initialCarts]);
+
+    useEffect(() => {
+        cartsRef.current = carts;
+    }, [carts]);
 
     // Show flash messages
     useEffect(() => {
@@ -141,7 +158,6 @@ export default function Index({
             if (product) {
                 if (product.unlimited_stock || product.stock > 0) {
                     handleAddToCart(product);
-                    toast.success(`${product.title} ditambahkan (barcode)`);
                 } else {
                     toast.error(`${product.title} stok habis`);
                 }
@@ -229,6 +245,11 @@ export default function Index({
             return;
         }
 
+        if (addingProductIds.length > 0) {
+            setIsLoadingPricing(true);
+            return;
+        }
+
         if (carts.length === 0) {
             setPricingPreview({
                 items: [],
@@ -282,6 +303,7 @@ export default function Index({
         discountType,
         manualDiscountValue,
         isOnline,
+        addingProductIds.length,
     ]);
 
     // Payment options
@@ -334,34 +356,96 @@ export default function Index({
             return;
         }
 
-        setAddingProductId(product.id);
+        if (addingProductIdsRef.current.has(product.id)) return;
+        addingProductIdsRef.current.add(product.id);
 
-        router.post(
-            route("transactions.addToCart"),
-            {
+        const optimisticId = `optimistic-${product.id}`;
+        const unitPrice = Number(product.sell_price || 0);
+        const existingCart = cartsRef.current.find(
+            (item) => Number(item.product_id) === Number(product.id)
+        );
+
+        setAddingProductIds((current) => [...current, product.id]);
+        setCarts((current) => {
+            const existing = current.find(
+                (item) => Number(item.product_id) === Number(product.id)
+            );
+
+            if (existing) {
+                return current.map((item) =>
+                    item === existing
+                        ? {
+                              ...item,
+                              qty: Number(item.qty) + 1,
+                              price: Number(item.price || 0) + unitPrice,
+                              _pending: true,
+                          }
+                        : item
+                );
+            }
+
+            return [
+                {
+                    id: optimisticId,
+                    product_id: product.id,
+                    product,
+                    qty: 1,
+                    price: unitPrice,
+                    _pending: true,
+                },
+                ...current,
+            ];
+        });
+
+        axios
+            .post(route("transactions.addToCart"), {
                 product_id: product.id,
                 sell_price: product.sell_price,
                 qty: 1,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    toast.success(`${product.title} ditambahkan`);
-                    setAddingProductId(null);
-                },
-                onError: () => {
-                    toast.error("Gagal menambahkan produk");
-                    setAddingProductId(null);
-                },
-            }
-        );
+            })
+            .then((response) => {
+                const serverCart = response.data?.cart;
+                if (!serverCart) throw new Error("Respons keranjang tidak valid");
+
+                setCarts((current) =>
+                    current.map((item) =>
+                        Number(item.product_id) === Number(product.id)
+                            ? serverCart
+                            : item
+                    )
+                );
+                toast.success(`${product.title} ditambahkan`);
+            })
+            .catch((error) => {
+                setCarts((current) => {
+                    if (!existingCart) {
+                        return current.filter((item) => item.id !== optimisticId);
+                    }
+
+                    return current.map((item) =>
+                        Number(item.product_id) === Number(product.id)
+                            ? existingCart
+                            : item
+                    );
+                });
+                toast.error(
+                    error.response?.data?.message || "Gagal menambahkan produk"
+                );
+            })
+            .finally(() => {
+                addingProductIdsRef.current.delete(product.id);
+                setAddingProductIds((current) =>
+                    current.filter((id) => Number(id) !== Number(product.id))
+                );
+            });
     };
 
     // Handle update cart quantity
     const [updatingCartId, setUpdatingCartId] = useState(null);
 
     const handleUpdateQty = (cartId, newQty) => {
-        if (newQty < 1) return;
+        newQty = Number.parseInt(newQty, 10);
+        if (!Number.isInteger(newQty) || newQty < 1) return;
         if (!isOnline) {
             toast.error("Tidak ada koneksi. Quantity tidak diubah.");
             return;
@@ -585,10 +669,12 @@ export default function Index({
                                     Modal Awal
                                 </label>
                                 <input
-                                    type="number"
-                                    min="0"
-                                    value={openingCashInput}
-                                    onChange={(event) => setOpeningCashInput(event.target.value)}
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={formatThousandsInput(openingCashInput)}
+                                    onChange={(event) =>
+                                        setOpeningCashInput(event.target.value.replace(/\D/g, ""))
+                                    }
                                     className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                     placeholder="0"
                                 />
@@ -694,7 +780,7 @@ export default function Index({
                         onSearchChange={setSearchQuery}
                         isSearching={isSearching}
                         onAddToCart={handleAddToCart}
-                        addingProductId={addingProductId}
+                        addingProductIds={addingProductIds}
                         searchInputRef={searchInputRef}
                     />
                 </div>
@@ -775,7 +861,9 @@ export default function Index({
                                             return (
                                         <div
                                             key={item.id}
-                                            className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 group"
+                                            className={`flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 group ${
+                                                item._pending ? "opacity-70" : ""
+                                            }`}
                                         >
                                             <InitialVisual
                                                 name={item.product?.title || "Produk"}
@@ -786,6 +874,11 @@ export default function Index({
                                                     {item.product?.title ||
                                                         "Produk"}
                                                 </p>
+                                                {item._pending && (
+                                                    <p className="text-[10px] font-medium text-primary-500">
+                                                        Menambahkan...
+                                                    </p>
+                                                )}
                                                 <div className="text-xs text-slate-500">
                                                     {pricingRule &&
                                                         effectiveUnitPrice <
@@ -821,14 +914,38 @@ export default function Index({
                                                             )
                                                         )
                                                     }
-                                                    disabled={item.qty <= 1}
+                                                    disabled={item.qty <= 1 || item._pending || updatingCartId === item.id}
                                                     className="w-6 h-6 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
                                                 >
                                                     -
                                                 </button>
-                                                <span className="w-6 text-center text-xs font-medium">
-                                                    {item.qty}
-                                                </span>
+                                                <input
+                                                    key={`${item.id}-${item.qty}`}
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    defaultValue={item.qty}
+                                                    aria-label={`Quantity ${item.product?.title || "produk"}`}
+                                                    disabled={item._pending || updatingCartId === item.id}
+                                                    onFocus={(event) => event.currentTarget.select()}
+                                                    onBlur={(event) => {
+                                                        const nextQty = Number.parseInt(event.currentTarget.value, 10);
+                                                        if (!Number.isInteger(nextQty) || nextQty < 1) {
+                                                            event.currentTarget.value = item.qty;
+                                                            return;
+                                                        }
+                                                        if (nextQty !== Number(item.qty)) {
+                                                            handleUpdateQty(item.id, nextQty);
+                                                        }
+                                                    }}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === "Enter") event.currentTarget.blur();
+                                                        if (event.key === "Escape") {
+                                                            event.currentTarget.value = item.qty;
+                                                            event.currentTarget.blur();
+                                                        }
+                                                    }}
+                                                    className="h-7 w-10 rounded border border-slate-200 bg-white px-1 text-center text-xs font-semibold outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900"
+                                                />
                                                 <button
                                                     onClick={() =>
                                                         handleUpdateQty(
@@ -836,7 +953,8 @@ export default function Index({
                                                             item.qty + 1
                                                         )
                                                     }
-                                                    className="w-6 h-6 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 text-xs"
+                                                    disabled={item._pending || updatingCartId === item.id}
+                                                    className="w-6 h-6 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
                                                 >
                                                     +
                                                 </button>
@@ -846,7 +964,8 @@ export default function Index({
                                                             item.id
                                                         )
                                                     }
-                                                    className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950/50 ml-1"
+                                                    disabled={item._pending || updatingCartId === item.id}
+                                                    className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950/50 disabled:opacity-50 ml-1"
                                                 >
                                                     <IconTrash size={12} />
                                                 </button>
@@ -1063,7 +1182,7 @@ export default function Index({
                                         <input
                                             type="text"
                                             inputMode="numeric"
-                                            value={cashInput}
+                                            value={formatThousandsInput(cashInput)}
                                             onChange={(e) =>
                                                 setCashInput(
                                                     e.target.value.replace(
@@ -1242,12 +1361,14 @@ export default function Index({
                                 (paymentMethod === "cash" && cash < payable) ||
                                 isLoadingPricing ||
                                 isSubmitting ||
+                                addingProductIds.length > 0 ||
                                 !isOnline
                             }
                             className={`w-full h-12 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
                                 carts.length &&
                                 (paymentMethod !== "cash" || cash >= payable)
                                     && !isLoadingPricing
+                                    && addingProductIds.length === 0
                                     && isOnline
                                     ? "bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white shadow-lg shadow-primary-500/30"
                                     : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"

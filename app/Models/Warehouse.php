@@ -19,6 +19,7 @@ class Warehouse extends Model
         'is_active',
         'sort_order',
         'receipt_paper_size',
+        'receipt_font_size',
         'kitchen_receipt_enabled',
         'allowed_discount_types',
     ];
@@ -28,6 +29,7 @@ class Warehouse extends Model
         return [
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'receipt_font_size' => 'float',
             'kitchen_receipt_enabled' => 'boolean',
         ];
     }

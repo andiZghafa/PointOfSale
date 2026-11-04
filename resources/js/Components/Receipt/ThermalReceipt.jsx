@@ -18,8 +18,11 @@ export default function ThermalReceipt({
     storeEmail = "",
     storeWebsite = "",
     paperSize = "80mm",
+    fontSize = 5.5,
 }) {
     const is58mm = paperSize === "58mm";
+    const normalizedFontSize = Math.min(10, Math.max(4.5, Number(fontSize) || 5.5));
+    const headingFontSize = Math.min(11, normalizedFontSize + 1);
     const formatPrice = (price = 0) => {
         return "Rp " + Number(price || 0).toLocaleString("id-ID");
     };
@@ -268,13 +271,18 @@ export default function ThermalReceipt({
 
             {/* Print-specific styles */}
             <style>{`
+                .thermal-receipt {
+                    font-size: ${normalizedFontSize}pt !important;
+                    line-height: 1.1 !important;
+                }
+                .thermal-receipt .text-sm { font-size: ${headingFontSize}pt !important; }
+                .thermal-receipt .text-xs { font-size: ${normalizedFontSize}pt !important; }
+
                 @media print {
                     .thermal-receipt {
                         width: 80mm !important;
                         margin: 0 !important;
                         padding: 0 !important;
-                        font-size: 9pt !important;
-                        line-height: 1.1 !important;
                     }
                     .thermal-receipt pre { margin: 0 !important; line-height: 0.9 !important; }
                     .thermal-receipt > div { margin-top: 2px !important; margin-bottom: 2px !important; }
@@ -295,7 +303,9 @@ export default function ThermalReceipt({
 /**
  * Kitchen receipt: intentionally excludes customer and payment information.
  */
-export function KitchenReceipt({ transaction }) {
+export function KitchenReceipt({ transaction, fontSize = 5.5 }) {
+    const normalizedFontSize = Math.min(10, Math.max(4.5, Number(fontSize) || 5.5));
+    const headingFontSize = Math.min(11, normalizedFontSize + 1);
     const formatDateTime = (value) => {
         return new Date(value).toLocaleString("id-ID", {
             day: "2-digit",
@@ -316,12 +326,12 @@ export function KitchenReceipt({ transaction }) {
                     : Number(item.kitchen_print_qty) || 0,
         }))
         .filter((item) => item.kitchen_print_qty > 0);
-    const line = "-".repeat(28);
+    const line = "-".repeat(36);
 
     return (
         <div
             className="kitchen-receipt font-mono text-xs font-bold leading-tight"
-            style={{ width: "58mm", padding: "2mm" }}
+            style={{ width: "57mm", padding: "1mm" }}
         >
             <p className="mb-1 text-center text-sm font-black">STRUK DAPUR</p>
             <pre className="whitespace-pre-wrap">{line}</pre>
@@ -362,19 +372,22 @@ export function KitchenReceipt({ transaction }) {
             <pre className="whitespace-pre-wrap">{line}</pre>
 
             <style>{`
+                .kitchen-receipt {
+                    font-size: ${normalizedFontSize}pt !important;
+                    line-height: 1 !important;
+                }
+                .kitchen-receipt pre { margin: 0 !important; line-height: 0.8 !important; }
+                .kitchen-receipt > div { margin-top: 1px !important; margin-bottom: 1px !important; }
+                .kitchen-receipt .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 1px !important; }
+                .kitchen-receipt .text-sm { font-size: ${headingFontSize}pt !important; }
+                .kitchen-receipt .text-xs { font-size: ${normalizedFontSize}pt !important; }
+                .kitchen-receipt .mt-1 { margin-top: 1px !important; }
+
                 @media print {
                     .kitchen-receipt {
-                        width: 58mm !important;
+                        width: 57mm !important;
                         padding: 0 !important;
-                        font-size: 7pt !important;
-                        line-height: 1.05 !important;
                     }
-                    .kitchen-receipt pre { margin: 0 !important; line-height: 0.9 !important; }
-                    .kitchen-receipt > div { margin-top: 2px !important; margin-bottom: 2px !important; }
-                    .kitchen-receipt .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 3px !important; }
-                    .kitchen-receipt .text-sm { font-size: 8pt !important; }
-                    .kitchen-receipt .text-xs { font-size: 7pt !important; }
-                    .kitchen-receipt .mt-1 { margin-top: 1px !important; }
                 }
             `}</style>
         </div>

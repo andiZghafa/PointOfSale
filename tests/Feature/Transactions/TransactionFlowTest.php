@@ -109,6 +109,30 @@ class TransactionFlowTest extends TestCase
         $this->assertSame($product->stock - $quantity, $product->fresh()->stock);
     }
 
+    public function test_cashier_can_add_product_with_lightweight_json_response(): void
+    {
+        $cashier = $this->createCashier();
+        $this->openShiftFor($cashier);
+        $product = $this->createProduct();
+
+        $this
+            ->actingAs($cashier)
+            ->postJson(route('transactions.addToCart'), [
+                'product_id' => $product->id,
+                'qty' => 1,
+            ])
+            ->assertOk()
+            ->assertJsonPath('cart.product_id', $product->id)
+            ->assertJsonPath('cart.product.id', $product->id)
+            ->assertJsonPath('cart.qty', 1);
+
+        $this->assertDatabaseHas('carts', [
+            'cashier_id' => $cashier->id,
+            'product_id' => $product->id,
+            'qty' => 1,
+        ]);
+    }
+
     public function test_sandbox_transaction_does_not_affect_operational_data_or_stock(): void
     {
         $cashier = $this->createCashier();

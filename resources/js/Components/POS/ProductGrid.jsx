@@ -162,7 +162,7 @@ export default function ProductGrid({
     onSearch,
     isSearching,
     onAddToCart,
-    addingProductId,
+    addingProductIds = [],
     searchInputRef,
 }) {
     const normalizedSelectedCategory =
@@ -225,7 +225,9 @@ export default function ProductGrid({
                                 key={product.id}
                                 product={product}
                                 onAddToCart={onAddToCart}
-                                isAdding={addingProductId === product.id}
+                                isAdding={addingProductIds.some(
+                                    (id) => Number(id) === Number(product.id)
+                                )}
                             />
                         ))}
                     </div>

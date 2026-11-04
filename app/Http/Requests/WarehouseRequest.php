@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Warehouse;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -42,6 +43,7 @@ class WarehouseRequest extends FormRequest
             'is_active' => $this->boolean('is_active'),
             'kitchen_receipt_enabled' => $this->boolean('kitchen_receipt_enabled'),
             'receipt_paper_size' => $this->input('receipt_paper_size', '58mm'),
+            'receipt_font_size' => (float) $this->input('receipt_font_size', 5.5),
             'allowed_discount_types' => $this->input('allowed_discount_types', 'both'),
             'sort_order' => (int) $this->input('sort_order', 0),
         ]);
@@ -50,7 +52,7 @@ class WarehouseRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
+     * @return array<string, ValidationRule|array|string>
      */
     public function rules(): array
     {
@@ -71,6 +73,7 @@ class WarehouseRequest extends FormRequest
             'is_active' => ['boolean'],
             'sort_order' => ['integer', 'min:0'],
             'receipt_paper_size' => ['required', Rule::in(['58mm', '80mm'])],
+            'receipt_font_size' => ['required', 'numeric', 'min:4.5', 'max:10'],
             'kitchen_receipt_enabled' => ['boolean'],
             'allowed_discount_types' => ['nullable', Rule::in(['both', 'rupiah', 'percent'])],
         ];
@@ -88,6 +91,7 @@ class WarehouseRequest extends FormRequest
             'address' => 'alamat',
             'phone' => 'telepon',
             'receipt_paper_size' => 'ukuran kertas struk',
+            'receipt_font_size' => 'ukuran font struk',
             'kitchen_receipt_enabled' => 'struk dapur',
             'allowed_discount_types' => 'tipe diskon yang diizinkan',
         ];
