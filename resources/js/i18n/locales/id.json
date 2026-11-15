@@ -109,7 +109,11 @@
             "registerLink": "Daftar Sekarang",
             "heroTitle": "Kasir, Stok & Laporan Toko",
             "heroDescription": "Catat penjualan harian, pantau mutasi stok, dan cek rekonsiliasi shift dalam satu sistem.",
-            "features": ["Transaksi Cepat", "Laporan Real-time", "Multi User"]
+            "features": ["Transaksi Cepat", "Laporan Real-time", "Multi User"],
+            "demoPrompt": "Akses demo kasir",
+            "demoCashier": "Isi Akun Demo Kasir",
+            "showPassword": "Tampilkan kata sandi",
+            "hidePassword": "Sembunyikan kata sandi"
         },
         "register": {
             "title": "Daftar",
@@ -266,6 +270,46 @@
     "dashboard": {
         "title": "Dashboard",
         "welcome": "Selamat Datang",
+        "subtitle": "Ringkasan penjualan, profit, dan stok toko hari ini",
+        "stats": {
+            "todaySales": "Penjualan Hari Ini",
+            "todaySalesDesc": "Total penjualan hari ini",
+            "todayProfit": "Profit Hari Ini",
+            "todayProfitDesc": "Profit bersih hari ini",
+            "monthlyTarget": "Target Bulan Ini",
+            "todayTransactions": "Transaksi Hari Ini",
+            "transactionsDesc": "Transaksi selesai",
+            "totalCustomers": "Total Pelanggan"
+        },
+        "chart": {
+            "revenueTrend": "Tren Pendapatan",
+            "last12Data": "12 data terakhir",
+            "emptyRevenue": "Belum ada data pendapatan",
+            "revenueLabel": "Pendapatan"
+        },
+        "cards": {
+            "activeShifts": "Shift Aktif",
+            "activeShiftsSub": "Pemantauan kasir",
+            "activeShiftsEmpty": "Tidak ada shift aktif",
+            "transactionsLower": "transaksi",
+            "topProducts": "Produk Terlaris",
+            "topProductsSub": "3 item penjualan tertinggi",
+            "emptyData": "Belum ada data",
+            "sold": "Terjual",
+            "slowMoving": "Slow Moving",
+            "slowMovingSub": "Tidak terjual 30 hari",
+            "slowMovingEmpty": "Semua produk laku",
+            "topCustomers": "Pelanggan Terbaik",
+            "topCustomersSub": "Frekuensi belanja tertinggi",
+            "topLocations": "Lokasi Terbanyak",
+            "topLocationsSub": "Berdasar kelurahan transaksi",
+            "recentTransactions": "Transaksi Terbaru",
+            "recentTransactionsSub": "5 transaksi terakhir",
+            "recentTransactionsEmpty": "Belum ada transaksi",
+            "lowStock": "Stok Menipis",
+            "lowStockSub": "Stok < 10",
+            "lowStockEmpty": "Semua stok aman"
+        },
         "widgets": {
             "categories": "Kategori",
             "products": "Produk",

@@ -109,7 +109,11 @@
             "registerLink": "Register Now",
             "heroTitle": "POS, Inventory & Store Reports",
             "heroDescription": "Process daily sales, track stock movements, and review shift summaries in one place.",
-            "features": ["Fast Transactions", "Real-time Reports", "Multi User"]
+            "features": ["Fast Transactions", "Real-time Reports", "Multi User"],
+            "demoPrompt": "Cashier demo access",
+            "demoCashier": "Fill Cashier Demo Account",
+            "showPassword": "Show password",
+            "hidePassword": "Hide password"
         },
         "register": {
             "title": "Register",
@@ -266,6 +270,46 @@
     "dashboard": {
         "title": "Dashboard",
         "welcome": "Welcome",
+        "subtitle": "Today's sales, profit, and store inventory overview",
+        "stats": {
+            "todaySales": "Today's Sales",
+            "todaySalesDesc": "Total sales today",
+            "todayProfit": "Today's Profit",
+            "todayProfitDesc": "Net profit today",
+            "monthlyTarget": "Monthly Target",
+            "todayTransactions": "Today's Transactions",
+            "transactionsDesc": "Completed transactions",
+            "totalCustomers": "Total Customers"
+        },
+        "chart": {
+            "revenueTrend": "Revenue Trend",
+            "last12Data": "Last 12 periods",
+            "emptyRevenue": "No revenue data yet",
+            "revenueLabel": "Revenue"
+        },
+        "cards": {
+            "activeShifts": "Active Shifts",
+            "activeShiftsSub": "Cashier monitoring",
+            "activeShiftsEmpty": "No active shifts",
+            "transactionsLower": "transactions",
+            "topProducts": "Top Products",
+            "topProductsSub": "Top 3 best-selling items",
+            "emptyData": "No data yet",
+            "sold": "Sold",
+            "slowMoving": "Slow Moving",
+            "slowMovingSub": "Unsold in 30 days",
+            "slowMovingEmpty": "All products moving",
+            "topCustomers": "Top Customers",
+            "topCustomersSub": "Highest order frequency",
+            "topLocations": "Top Locations",
+            "topLocationsSub": "By transaction area",
+            "recentTransactions": "Recent Transactions",
+            "recentTransactionsSub": "Last 5 transactions",
+            "recentTransactionsEmpty": "No transactions yet",
+            "lowStock": "Low Stock",
+            "lowStockSub": "Stock < 10",
+            "lowStockEmpty": "All stock levels healthy"
+        },
         "widgets": {
             "categories": "Categories",
             "products": "Products",

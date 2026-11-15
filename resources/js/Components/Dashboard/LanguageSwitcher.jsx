@@ -1,21 +1,38 @@
-import React from "react";
-import { usePage, useForm } from "@inertiajs/react";
+import React, { useState } from "react";
+import { router, usePage } from "@inertiajs/react";
+import { useTranslation } from "react-i18next";
 import { IconLanguage } from "@tabler/icons-react";
 import { Menu, Transition } from "@headlessui/react";
 
 export default function LanguageSwitcher() {
     const { locale } = usePage().props;
-    const { post, processing } = useForm({
-        locale: locale?.current || "id",
-    });
+    const { i18n } = useTranslation();
+    const [processing, setProcessing] = useState(false);
 
-    const handleChange = (e) => {
-        post(route("language.switch", { locale: e }), {
-            preserveScroll: true,
-            onSuccess: () => {
-                window.location.reload();
-            },
-        });
+    const activeCode = (locale?.current || i18n.language || "id").split("-")[0];
+
+    const handleChange = (langCode) => {
+        if (processing || langCode === activeCode) return;
+
+        setProcessing(true);
+        i18n.changeLanguage(langCode);
+        if (typeof window !== "undefined") {
+            window.localStorage.setItem("i18nextLng", langCode);
+        }
+
+        router.post(
+            route("language.switch"),
+            { locale: langCode },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    window.location.reload();
+                },
+                onFinish: () => {
+                    setProcessing(false);
+                },
+            }
+        );
     };
 
     const languages = [
@@ -23,7 +40,7 @@ export default function LanguageSwitcher() {
         { code: "en", name: "English", flag: "🇬🇧" },
     ];
 
-    const currentLang = languages.find((l) => l.code === locale?.current) || languages[0];
+    const currentLang = languages.find((l) => l.code === activeCode) || languages[0];
 
     return (
         <Menu as="div" className="relative">
@@ -57,14 +74,14 @@ export default function LanguageSwitcher() {
                                         className={`${
                                             active ? "bg-slate-100 dark:bg-slate-700" : ""
                                         } ${
-                                            locale?.current === lang.code
+                                            activeCode === lang.code
                                                 ? "bg-primary-50 dark:bg-primary-900/20"
                                                 : ""
                                         } flex w-full items-center gap-3 px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 rounded-lg transition-colors disabled:opacity-50`}
                                     >
                                         <span className="text-lg">{lang.flag}</span>
                                         <span className="flex-1 text-left">{lang.name}</span>
-                                        {locale?.current === lang.code && (
+                                        {activeCode === lang.code && (
                                             <svg
                                                 className="w-4 h-4 text-primary-600"
                                                 fill="none"

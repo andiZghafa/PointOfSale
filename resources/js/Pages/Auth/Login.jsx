@@ -55,11 +55,11 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
         return () => timers.forEach(clearTimeout);
     }, [errors]);
 
-    const fillDemo = (email) => {
+    const fillDemoCashier = () => {
         setData((prev) => ({
             ...prev,
-            email,
-            password: "password",
+            email: "demo@123.com",
+            password: "Demo1234",
         }));
         clearErrors("email", "password");
     };
@@ -195,7 +195,7 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
                                     />
                                     <button
                                         type="button"
-                                        aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                                        aria-label={showPassword ? t("auth.login.hidePassword") : t("auth.login.showPassword")}
                                         aria-pressed={showPassword}
                                         onClick={() =>
                                             setShowPassword(!showPassword)
@@ -268,37 +268,23 @@ export default function Login({ status, canResetPassword, canRegister, botGuard 
                                 )}
                             </button>
 
-                            {/* Quick Demo Access */}
+                            {/* Cashier Demo Quick-Fill */}
                             <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-                                <p className="mb-2.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
-                                    Isi cepat akun demo
+                                <p className="mb-2 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                                    {t("auth.login.demoPrompt")}
                                 </p>
-                                <div className="grid grid-cols-2 gap-2.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => fillDemo("arya@gmail.com")}
-                                        className="rounded-xl border border-slate-200 px-3 py-2 text-left transition-colors hover:border-primary-600 hover:bg-primary-50/60 dark:border-slate-700 dark:hover:border-primary-500 dark:hover:bg-slate-800"
-                                    >
-                                        <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
-                                            Admin Demo
-                                        </span>
-                                        <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                            arya@gmail.com
-                                        </span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => fillDemo("cashier@gmail.com")}
-                                        className="rounded-xl border border-slate-200 px-3 py-2 text-left transition-colors hover:border-primary-600 hover:bg-primary-50/60 dark:border-slate-700 dark:hover:border-primary-500 dark:hover:bg-slate-800"
-                                    >
-                                        <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
-                                            Kasir Demo
-                                        </span>
-                                        <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                            cashier@gmail.com
-                                        </span>
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={fillDemoCashier}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center transition-colors hover:border-primary-600 hover:bg-primary-50/60 dark:border-slate-700 dark:hover:border-primary-500 dark:hover:bg-slate-800"
+                                >
+                                    <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                        {t("auth.login.demoCashier")}
+                                    </span>
+                                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                                        demo@123.com
+                                    </span>
+                                </button>
                             </div>
 
                             {/* Register Link */}
