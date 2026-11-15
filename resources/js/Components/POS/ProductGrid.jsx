@@ -21,10 +21,15 @@ function ProductCard({ product, onAddToCart, isAdding }) {
     const showPromo = promoBadge && promoPrice > 0 && promoPrice < basePrice;
     const showBadge = Boolean(promoBadge?.label);
 
+    const displayPrice = showPromo ? promoPrice : product.sell_price;
+    const productTitle = product?.title?.trim() || "Produk";
+
     return (
         <button
+            type="button"
             onClick={() => hasStock && onAddToCart(product)}
             disabled={!hasStock || isAdding}
+            aria-label={`${productTitle} - ${formatPrice(displayPrice)}${!hasStock ? " (Habis)" : ""}`}
             className={`
                 group relative flex flex-col bg-white dark:bg-slate-900
                 rounded-2xl border border-slate-200 dark:border-slate-800
@@ -83,8 +88,8 @@ function ProductCard({ product, onAddToCart, isAdding }) {
 
             {/* Only the active price is shown below the product name */}
             <div className="flex min-h-[56px] items-center justify-center p-3">
-                <p className="text-base font-bold text-slate-950 dark:text-white">
-                    {formatPrice(showPromo ? promoPrice : product.sell_price)}
+                <p className="text-base font-bold text-slate-950 dark:text-white tabular-nums">
+                    {formatPrice(displayPrice)}
                 </p>
             </div>
 

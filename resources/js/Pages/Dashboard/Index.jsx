@@ -53,15 +53,15 @@ function StatCard({ title, value, subtitle, icon: Icon, color, trend }) {
                     <div className="p-2 rounded-xl bg-white/20">
                         <Icon size={20} strokeWidth={1.5} />
                     </div>
-                    <span className="text-sm font-medium opacity-90">
+                    <span className="text-sm font-medium text-white/95">
                         {title}
                     </span>
                 </div>
 
-                <p className="text-3xl font-bold">{value}</p>
+                <p className="text-3xl font-bold tabular-nums">{value}</p>
 
                 {subtitle && (
-                    <p className="mt-2 text-sm opacity-80 flex items-center gap-1">
+                    <p className="mt-2 text-sm text-white/90 flex items-center gap-1">
                         {trend === "up" && <IconArrowUpRight size={14} />}
                         {trend === "down" && <IconArrowDownRight size={14} />}
                         {subtitle}
@@ -93,24 +93,24 @@ function TargetCard({ title, current, target, icon: Icon, color }) {
                     <div className="p-2 rounded-xl bg-white/20">
                         <Icon size={20} strokeWidth={1.5} />
                     </div>
-                    <span className="text-sm font-medium opacity-90">
+                    <span className="text-sm font-medium text-white/95">
                         {title}
                     </span>
                 </div>
 
-                <p className="text-2xl font-bold">{percentage.toFixed(0)}%</p>
+                <p className="text-2xl font-bold tabular-nums">{percentage.toFixed(0)}%</p>
 
                 {/* Progress Bar */}
                 <div className="mt-3 w-full h-2 bg-white/30 rounded-full overflow-hidden">
                     <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                            isAchieved ? "bg-green-400" : "bg-white"
+                            isAchieved ? "bg-emerald-300" : "bg-white"
                         }`}
                         style={{ width: `${percentage}%` }}
                     />
                 </div>
 
-                <p className="mt-2 text-xs opacity-80">
+                <p className="mt-2 text-xs text-white/90 tabular-nums">
                     {formatCurrency(current)} / {formatCurrency(target)}
                 </p>
             </div>
@@ -127,7 +127,7 @@ function InfoCard({ title, value, subtitle, icon: Icon }) {
                     <p className="text-sm text-slate-500 dark:text-slate-400">
                         {title}
                     </p>
-                    <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+                    <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
                         {value}
                     </p>
                     {subtitle && (
@@ -313,7 +313,7 @@ export default function Dashboard({
                             Dashboard
                         </h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            Ringkasan aktivitas bisnis Anda
+                            Ringkasan penjualan, profit, dan stok toko hari ini
                         </p>
                     </div>
                     <Link
@@ -332,14 +332,14 @@ export default function Dashboard({
                         value={formatCurrency(todaySales)}
                         subtitle="Total penjualan hari ini"
                         icon={IconCoin}
-                        color="bg-primary-500"
+                        color="bg-gradient-to-br from-primary-700 to-primary-800"
                     />
                     <StatCard
                         title="Profit Hari Ini"
                         value={formatCurrency(todayProfit)}
                         subtitle="Profit bersih hari ini"
                         icon={IconTrendingUp}
-                        color="bg-primary-500"
+                        color="bg-gradient-to-br from-primary-700 to-primary-800"
                         trend="up"
                     />
                     <TargetCard
@@ -347,14 +347,14 @@ export default function Dashboard({
                         current={currentMonthSales}
                         target={monthlyTarget}
                         icon={IconTarget}
-                        color="bg-[#45c1d1]"
+                        color="bg-gradient-to-br from-cyan-700 to-teal-800"
                     />
                     <StatCard
                         title="Transaksi Hari Ini"
                         value={todayTransactions}
                         subtitle="Transaksi"
                         icon={IconClock}
-                        color="bg-[#45c1d1]"
+                        color="bg-gradient-to-br from-cyan-700 to-teal-800"
                     />
                 </div>
 
@@ -396,8 +396,8 @@ export default function Dashboard({
                     )}
                 </ListCard>
 
-                {/* 4-Column Bottom Widgets */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {/* 5-Column Bottom Widgets */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
                     <ListCard
                         title="Shift Aktif"
                         subtitle="Pemantauan kasir"
@@ -420,7 +420,7 @@ export default function Dashboard({
                                                     {shift.transactions_count} transaksi
                                                 </p>
                                             </div>
-                                            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
                                                 {formatCurrency(shift.expected_cash)}
                                             </span>
                                         </div>
@@ -433,7 +433,7 @@ export default function Dashboard({
                     {/* Top Products */}
                     <ListCard
                         title="Produk Terlaris"
-                        subtitle="Best seller"
+                        subtitle="3 item penjualan tertinggi"
                         icon={IconBox}
                         emptyMessage="Belum ada data"
                     >
@@ -445,7 +445,7 @@ export default function Dashboard({
                                         className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                     >
                                         <div className="flex items-start gap-3">
-                                            <span className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-600 dark:text-primary-400 text-sm font-semibold flex items-center justify-center">
+                                            <span className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400 text-sm font-semibold flex items-center justify-center">
                                                 {index + 1}
                                             </span>
                                             <div className="space-y-1">
@@ -458,7 +458,7 @@ export default function Dashboard({
                                             </div>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-base font-semibold text-primary-600 dark:text-primary-400 leading-tight">
+                                            <p className="text-base font-semibold text-primary-700 dark:text-primary-400 leading-tight tabular-nums">
                                                 {product.qty}x
                                             </p>
                                             <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -505,7 +505,7 @@ export default function Dashboard({
                     {/* Top Customers */}
                     <ListCard
                         title="Pelanggan Terbaik"
-                        subtitle="Top spender"
+                        subtitle="Frekuensi belanja tertinggi"
                         icon={IconUsers}
                         emptyMessage="Belum ada data"
                     >
@@ -589,7 +589,7 @@ export default function Dashboard({
                                             {trx.date} • {trx.customer}
                                         </p>
                                     </div>
-                                    <p className="text-sm font-bold text-primary-600 dark:text-primary-400">
+                                    <p className="text-sm font-bold text-primary-700 dark:text-primary-400 tabular-nums">
                                         {formatCurrency(trx.total)}
                                     </p>
                                 </div>
@@ -620,7 +620,7 @@ export default function Dashboard({
                                             {product.name}
                                         </span>
                                     </div>
-                                    <span className="text-xs font-semibold text-rose-700 dark:text-rose-200">
+                                    <span className="text-xs font-semibold text-rose-700 dark:text-rose-200 tabular-nums">
                                         {product.stock} pcs
                                     </span>
                                 </div>

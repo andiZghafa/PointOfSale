@@ -93,8 +93,8 @@
     "auth": {
         "login": {
             "title": "Masuk",
-            "subtitle": "Selamat Datang Kembali",
-            "description": "Masuk untuk mengakses dashboard Anda",
+            "subtitle": "Masuk ke Sistem Kasir",
+            "description": "Gunakan email dan kata sandi akun toko.",
             "appName": "Aplikasi Kasir",
             "email": "Email",
             "emailPlaceholder": "nama@email.com",
@@ -107,8 +107,8 @@
             "noAccount": "Belum punya akun?",
             "registerNow": "Daftar Sekarang",
             "registerLink": "Daftar Sekarang",
-            "heroTitle": "Kelola Bisnis Anda dengan Mudah",
-            "heroDescription": "Sistem Point of Sale modern yang membantu Anda mengelola transaksi, inventori, dan laporan keuangan dengan efisien.",
+            "heroTitle": "Kasir, Stok & Laporan Toko",
+            "heroDescription": "Catat penjualan harian, pantau mutasi stok, dan cek rekonsiliasi shift dalam satu sistem.",
             "features": ["Transaksi Cepat", "Laporan Real-time", "Multi User"]
         },
         "register": {

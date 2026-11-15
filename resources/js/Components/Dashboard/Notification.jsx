@@ -270,10 +270,19 @@ export default function Notification() {
         <>
             {isMobile === false ? (
                 <Menu className="relative z-50" as="div">
-                    <Menu.Button className="flex items-center rounded-2xl group px-3 py-2.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:shadow transition">
-                        <div className="absolute text-[11px] font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 top-0 -right-2 rounded-md px-2 py-0.5 group-hover:scale-110 duration-200 ease-in">
-                            {badgeCount}
-                        </div>
+                    <Menu.Button
+                        aria-label={`Notifikasi (${badgeCount})`}
+                        className="relative flex items-center rounded-2xl group px-3 py-2.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:shadow transition"
+                    >
+                        <span
+                            className="t-badge"
+                            data-open={badgeCount > 0 ? "true" : "false"}
+                            aria-hidden={badgeCount <= 0}
+                        >
+                            <span className="t-badge-dot text-[11px] font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 rounded-md px-2 py-0.5 tabular-nums">
+                                {badgeCount}
+                            </span>
+                        </span>
                         <IconBell
                             strokeWidth={1.5}
                             size={22}
@@ -314,12 +323,20 @@ export default function Notification() {
             ) : (
                 <div ref={notificationRef}>
                     <button
+                        type="button"
+                        aria-label={`Notifikasi (${badgeCount})`}
                         className="flex items-center rounded-xl group p-2 relative border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
                         onClick={() => setIsOpen(!isOpen)}
                     >
-                        <div className="absolute text-[10px] font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 top-0 -right-2 rounded-md px-1.5 py-0.5 group-hover:scale-110 duration-200 ease-in">
-                            {badgeCount}
-                        </div>
+                        <span
+                            className="t-badge"
+                            data-open={badgeCount > 0 ? "true" : "false"}
+                            aria-hidden={badgeCount <= 0}
+                        >
+                            <span className="t-badge-dot text-[10px] font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 rounded-md px-1.5 py-0.5 tabular-nums">
+                                {badgeCount}
+                            </span>
+                        </span>
                         <IconBell strokeWidth={1.5} size={20} className="text-gray-500 dark:text-gray-400" />
                     </button>
                     <div

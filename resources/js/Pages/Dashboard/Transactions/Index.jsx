@@ -109,6 +109,60 @@ export default function Index({
     const addingProductIdsRef = useRef(new Set());
     const cartsRef = useRef(initialCarts);
     const checkoutSubmittingRef = useRef(false);
+    const discountTabsRef = useRef(null);
+    const discountPillRef = useRef(null);
+    const rupiahTabRef = useRef(null);
+    const percentTabRef = useRef(null);
+    const mountedDiscountBarRef = useRef(null);
+
+    const syncDiscountPill = useCallback(
+        (animate) => {
+            const pill = discountPillRef.current;
+            const activeTab =
+                discountType === "percent"
+                    ? percentTabRef.current
+                    : rupiahTabRef.current;
+            if (!pill || !activeTab) return;
+
+            if (!animate) {
+                const prev = pill.style.transition;
+                pill.style.transition = "none";
+                pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+                pill.style.width = `${activeTab.offsetWidth}px`;
+                void pill.offsetWidth;
+                pill.style.transition = prev;
+            } else {
+                pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+                pill.style.width = `${activeTab.offsetWidth}px`;
+            }
+        },
+        [discountType]
+    );
+
+    useEffect(() => {
+        const bar = discountTabsRef.current;
+        if (!bar) {
+            mountedDiscountBarRef.current = null;
+            return undefined;
+        }
+
+        const isInitialPaint = mountedDiscountBarRef.current !== bar;
+        mountedDiscountBarRef.current = bar;
+
+        if (isInitialPaint) {
+            const raf = requestAnimationFrame(() => syncDiscountPill(false));
+            return () => cancelAnimationFrame(raf);
+        }
+
+        syncDiscountPill(true);
+        return undefined;
+    }, [syncDiscountPill, allowedDiscountTypes, carts.length, mobileView]);
+
+    useEffect(() => {
+        const handleResize = () => syncDiscountPill(false);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, [syncDiscountPill]);
 
     useEffect(() => {
         if (!isOnline) {
@@ -927,7 +981,8 @@ export default function Index({
                                                         )
                                                     }
                                                     disabled={item.qty <= 1 || item._pending || updatingCartId === item.id}
-                                                    className="w-6 h-6 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
+                                                    aria-label={`Kurangi jumlah ${item.product?.title || "produk"}`}
+                                                    className="w-7 h-7 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
                                                 >
                                                     -
                                                 </button>
@@ -956,7 +1011,7 @@ export default function Index({
                                                             event.currentTarget.blur();
                                                         }
                                                     }}
-                                                    className="h-7 w-10 rounded border border-slate-200 bg-white px-1 text-center text-xs font-semibold outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900"
+                                                    className="h-7 w-10 rounded border border-slate-200 bg-white px-1 text-center text-xs font-semibold tabular-nums outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900"
                                                 />
                                                 <button
                                                     onClick={() =>
@@ -966,7 +1021,8 @@ export default function Index({
                                                         )
                                                     }
                                                     disabled={item._pending || updatingCartId === item.id}
-                                                    className="w-6 h-6 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
+                                                    aria-label={`Tambah jumlah ${item.product?.title || "produk"}`}
+                                                    className="w-7 h-7 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
                                                 >
                                                     +
                                                 </button>
@@ -977,12 +1033,13 @@ export default function Index({
                                                         )
                                                     }
                                                     disabled={item._pending || updatingCartId === item.id}
-                                                    className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950/50 disabled:opacity-50 ml-1"
+                                                    aria-label={`Hapus ${item.product?.title || "produk"} dari keranjang`}
+                                                    className="w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950/50 disabled:opacity-50 ml-1"
                                                 >
-                                                    <IconTrash size={12} />
+                                                    <IconTrash size={14} />
                                                 </button>
                                             </div>
-                                            <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 w-16 text-right">
+                                            <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 w-16 text-right tabular-nums">
                                                 {formatPrice(
                                                     effectiveLineTotal
                                                 )}
@@ -1113,32 +1170,40 @@ export default function Index({
                                         Diskon Manual
                                     </label>
                                     {allowedDiscountTypes === "both" && (
-                                        <div className="flex items-center rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                                        <div
+                                            ref={discountTabsRef}
+                                            role="tablist"
+                                            aria-label="Tipe diskon manual"
+                                            className="t-tabs"
+                                        >
+                                            <span
+                                                ref={discountPillRef}
+                                                className="t-tabs-pill shadow-sm"
+                                                aria-hidden="true"
+                                            />
                                             <button
+                                                ref={rupiahTabRef}
                                                 type="button"
+                                                role="tab"
+                                                aria-selected={discountType === "rupiah"}
                                                 onClick={() => {
                                                     setDiscountType("rupiah");
                                                     setDiscountInput("");
                                                 }}
-                                                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                                                    discountType === "rupiah"
-                                                        ? "bg-white text-primary-600 shadow-sm dark:bg-slate-700 dark:text-white"
-                                                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                                                }`}
+                                                className="t-tab text-xs font-semibold"
                                             >
                                                 Rp
                                             </button>
                                             <button
+                                                ref={percentTabRef}
                                                 type="button"
+                                                role="tab"
+                                                aria-selected={discountType === "percent"}
                                                 onClick={() => {
                                                     setDiscountType("percent");
                                                     setDiscountInput("");
                                                 }}
-                                                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                                                    discountType === "percent"
-                                                        ? "bg-white text-primary-600 shadow-sm dark:bg-slate-700 dark:text-white"
-                                                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                                                }`}
+                                                className="t-tab text-xs font-semibold"
                                             >
                                                 %
                                             </button>
@@ -1214,9 +1279,9 @@ export default function Index({
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                                            Transaksi TWC
+                                            Catatan Struk
                                         </p>
-                                        <p className="text-[11px] text-slate-400">
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                             Tampilkan catatan pada struk
                                         </p>
                                     </div>
@@ -1224,6 +1289,7 @@ export default function Index({
                                         type="button"
                                         role="switch"
                                         aria-checked={remarksEnabled}
+                                        aria-label="Tampilkan catatan pada struk"
                                         onClick={() => {
                                             const nextValue = !remarksEnabled;
                                             setRemarksEnabled(nextValue);
@@ -1338,7 +1404,7 @@ export default function Index({
                         {taxTotal > 0 && (
                             <div className="flex justify-between items-center mb-2 text-sm">
                                 <span className="text-slate-500">PPN</span>
-                                <span className="font-medium">
+                                <span className="font-medium tabular-nums">
                                     +{formatPrice(taxTotal)}
                                 </span>
                             </div>
@@ -1347,7 +1413,7 @@ export default function Index({
                             <span className="font-semibold text-slate-800 dark:text-white">
                                 Total
                             </span>
-                            <span className="text-xl font-bold text-primary-600 dark:text-primary-400">
+                            <span className="text-xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
                                 {formatPrice(payable)}
                             </span>
                         </div>
@@ -1359,7 +1425,7 @@ export default function Index({
                                     <span className="text-sm text-success-700 dark:text-success-400">
                                         Kembalian
                                     </span>
-                                    <span className="font-bold text-success-600">
+                                    <span className="font-bold text-success-600 tabular-nums">
                                         {formatPrice(cash - payable)}
                                     </span>
                                 </div>

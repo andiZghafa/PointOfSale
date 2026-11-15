@@ -107,7 +107,7 @@ export default function POSLayout({ children }) {
                         <div className="w-10 sm:w-32 h-10 flex items-center justify-center overflow-hidden transition-all">
                             <img
                                 src={storeProfile?.logo || "/images/logo-apk.png"}
-                                alt={storeProfile?.name || "InJourney POS"}
+                                alt={storeProfile?.name || "Point of Sale"}
                                 className="h-full w-full object-contain object-left"
                             />
                         </div>
