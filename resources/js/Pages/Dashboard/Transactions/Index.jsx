@@ -30,6 +30,8 @@ import {
     IconQrcode,
     IconAlertTriangle,
     IconWallet,
+    IconMinus,
+    IconPlus,
 } from "@tabler/icons-react";
 
 const formatPrice = (value = 0) =>
@@ -767,7 +769,7 @@ export default function Index({
                                 <button
                                     type="button"
                                     onClick={handleOpenShift}
-                                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-500 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-600"
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-500 px-5 py-3 text-sm font-medium text-slate-950 transition-colors hover:bg-primary-400"
                                 >
                                     <IconWallet size={18} />
                                     <span>Buka Shift Sekarang</span>
@@ -795,10 +797,11 @@ export default function Index({
                 {/* Phone-only switcher. Tablet and desktop always show products + cart together. */}
                 <div className="md:hidden flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                     <button
+                        type="button"
                         onClick={() => setMobileView("products")}
                         className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors ${
                             mobileView === "products"
-                                ? "text-primary-600 border-b-2 border-primary-500"
+                                ? "text-primary-700 dark:text-primary-400 border-b-2 border-primary-500"
                                 : "text-slate-500"
                         }`}
                     >
@@ -806,10 +809,11 @@ export default function Index({
                         <span>Produk</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => setMobileView("cart")}
                         className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors relative ${
                             mobileView === "cart"
-                                ? "text-primary-600 border-b-2 border-primary-500"
+                                ? "text-primary-700 dark:text-primary-400 border-b-2 border-primary-500"
                                 : "text-slate-500"
                         }`}
                     >
@@ -817,7 +821,7 @@ export default function Index({
                         <span className="relative inline-flex items-center gap-1">
                             Keranjang
                             {cartCount > 0 && (
-                                <span className="inline-flex items-center justify-center px-1.5 min-w-[20px] h-5 text-[11px] font-bold bg-primary-500 text-white rounded-full">
+                                <span className="inline-flex items-center justify-center px-1.5 min-w-[20px] h-5 text-[11px] font-bold bg-primary-500 text-slate-950 rounded-full">
                                     {cartCount}
                                 </span>
                             )}
@@ -896,7 +900,7 @@ export default function Index({
                             </div>
 
                             {carts.length > 0 ? (
-                                <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+                                <div className="space-y-2 max-h-[40vh] overflow-y-auto pr-1">
                                     {carts.map((item) => (
                                         (() => {
                                             const pricingItem =
@@ -927,7 +931,7 @@ export default function Index({
                                             return (
                                         <div
                                             key={item.id}
-                                            className={`flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 group ${
+                                            className={`flex gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 ${
                                                 item._pending ? "opacity-70" : ""
                                             }`}
                                         >
@@ -936,114 +940,121 @@ export default function Index({
                                                 className="h-10 w-10 flex-shrink-0 rounded-lg text-base"
                                             />
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
-                                                    {item.product?.title ||
-                                                        "Produk"}
-                                                </p>
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
+                                                        {item.product?.title ||
+                                                            "Produk"}
+                                                    </p>
+                                                    <p className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                                                        {formatPrice(
+                                                            effectiveLineTotal
+                                                        )}
+                                                    </p>
+                                                </div>
                                                 {item._pending && (
-                                                    <p className="text-[10px] font-medium text-primary-500">
+                                                    <p className="text-[10px] font-medium text-primary-700 dark:text-primary-400">
                                                         Menambahkan...
                                                     </p>
                                                 )}
-                                                <div className="text-xs text-slate-500">
-                                                    {pricingRule &&
-                                                        effectiveUnitPrice <
-                                                            baseUnitPrice && (
-                                                            <p className="line-through text-slate-400">
-                                                                {formatPrice(
-                                                                    baseUnitPrice
-                                                                )}{" "}
-                                                                × {item.qty}
+                                                <div className="mt-1 flex items-center justify-between gap-2">
+                                                    <div className="text-xs text-slate-500 min-w-0">
+                                                        {pricingRule &&
+                                                            effectiveUnitPrice <
+                                                                baseUnitPrice && (
+                                                                <p className="line-through text-slate-400">
+                                                                    {formatPrice(
+                                                                        baseUnitPrice
+                                                                    )}{" "}
+                                                                    × {item.qty}
+                                                                </p>
+                                                            )}
+                                                        <p>
+                                                            {formatPrice(
+                                                                effectiveUnitPrice
+                                                            )}{" "}
+                                                            × {item.qty}
+                                                        </p>
+                                                        {pricingRule && (
+                                                            <p className="mt-0.5 text-[11px] font-medium text-rose-500">
+                                                                {pricingRule.name}
                                                             </p>
                                                         )}
-                                                    <p>
-                                                        {formatPrice(
-                                                            effectiveUnitPrice
-                                                        )}{" "}
-                                                        × {item.qty}
-                                                    </p>
-                                                    {pricingRule && (
-                                                        <p className="mt-0.5 text-[11px] font-medium text-rose-500">
-                                                            {pricingRule.name}
-                                                        </p>
-                                                    )}
+                                                    </div>
+                                                    <div className="flex items-center gap-1 shrink-0">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                handleUpdateQty(
+                                                                    item.id,
+                                                                    Math.max(
+                                                                        1,
+                                                                        item.qty - 1
+                                                                    )
+                                                                )
+                                                            }
+                                                            disabled={item.qty <= 1 || item._pending || updatingCartId === item.id}
+                                                            aria-label={`Kurangi jumlah ${item.product?.title || "produk"}`}
+                                                            className="h-9 w-9 rounded-lg flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50"
+                                                        >
+                                                            <IconMinus size={14} />
+                                                        </button>
+                                                        <input
+                                                            key={`${item.id}-${item.qty}`}
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            defaultValue={item.qty}
+                                                            aria-label={`Quantity ${item.product?.title || "produk"}`}
+                                                            disabled={item._pending || updatingCartId === item.id}
+                                                            onFocus={(event) => event.currentTarget.select()}
+                                                            onBlur={(event) => {
+                                                                const nextQty = Number.parseInt(event.currentTarget.value, 10);
+                                                                if (!Number.isInteger(nextQty) || nextQty < 1) {
+                                                                    event.currentTarget.value = item.qty;
+                                                                    return;
+                                                                }
+                                                                if (nextQty !== Number(item.qty)) {
+                                                                    handleUpdateQty(item.id, nextQty);
+                                                                }
+                                                            }}
+                                                            onKeyDown={(event) => {
+                                                                if (event.key === "Enter") event.currentTarget.blur();
+                                                                if (event.key === "Escape") {
+                                                                    event.currentTarget.value = item.qty;
+                                                                    event.currentTarget.blur();
+                                                                }
+                                                            }}
+                                                            className="h-9 w-11 rounded-lg border border-slate-200 bg-white px-1 text-center text-xs font-semibold tabular-nums outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                handleUpdateQty(
+                                                                    item.id,
+                                                                    item.qty + 1
+                                                                )
+                                                            }
+                                                            disabled={item._pending || updatingCartId === item.id}
+                                                            aria-label={`Tambah jumlah ${item.product?.title || "produk"}`}
+                                                            className="h-9 w-9 rounded-lg flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50"
+                                                        >
+                                                            <IconPlus size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                handleRemoveFromCart(
+                                                                    item.id
+                                                                )
+                                                            }
+                                                            disabled={item._pending || updatingCartId === item.id}
+                                                            aria-label={`Hapus ${item.product?.title || "produk"} dari keranjang`}
+                                                            className="h-9 w-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950/50 disabled:opacity-50 ml-1"
+                                                        >
+                                                            <IconTrash size={14} />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-1">
-                                                <button
-                                                    onClick={() =>
-                                                        handleUpdateQty(
-                                                            item.id,
-                                                            Math.max(
-                                                                1,
-                                                                item.qty - 1
-                                                            )
-                                                        )
-                                                    }
-                                                    disabled={item.qty <= 1 || item._pending || updatingCartId === item.id}
-                                                    aria-label={`Kurangi jumlah ${item.product?.title || "produk"}`}
-                                                    className="w-7 h-7 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
-                                                >
-                                                    -
-                                                </button>
-                                                <input
-                                                    key={`${item.id}-${item.qty}`}
-                                                    type="text"
-                                                    inputMode="numeric"
-                                                    defaultValue={item.qty}
-                                                    aria-label={`Quantity ${item.product?.title || "produk"}`}
-                                                    disabled={item._pending || updatingCartId === item.id}
-                                                    onFocus={(event) => event.currentTarget.select()}
-                                                    onBlur={(event) => {
-                                                        const nextQty = Number.parseInt(event.currentTarget.value, 10);
-                                                        if (!Number.isInteger(nextQty) || nextQty < 1) {
-                                                            event.currentTarget.value = item.qty;
-                                                            return;
-                                                        }
-                                                        if (nextQty !== Number(item.qty)) {
-                                                            handleUpdateQty(item.id, nextQty);
-                                                        }
-                                                    }}
-                                                    onKeyDown={(event) => {
-                                                        if (event.key === "Enter") event.currentTarget.blur();
-                                                        if (event.key === "Escape") {
-                                                            event.currentTarget.value = item.qty;
-                                                            event.currentTarget.blur();
-                                                        }
-                                                    }}
-                                                    className="h-7 w-10 rounded border border-slate-200 bg-white px-1 text-center text-xs font-semibold tabular-nums outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900"
-                                                />
-                                                <button
-                                                    onClick={() =>
-                                                        handleUpdateQty(
-                                                            item.id,
-                                                            item.qty + 1
-                                                        )
-                                                    }
-                                                    disabled={item._pending || updatingCartId === item.id}
-                                                    aria-label={`Tambah jumlah ${item.product?.title || "produk"}`}
-                                                    className="w-7 h-7 rounded flex items-center justify-center bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 disabled:opacity-50 text-xs"
-                                                >
-                                                    +
-                                                </button>
-                                                <button
-                                                    onClick={() =>
-                                                        handleRemoveFromCart(
-                                                            item.id
-                                                        )
-                                                    }
-                                                    disabled={item._pending || updatingCartId === item.id}
-                                                    aria-label={`Hapus ${item.product?.title || "produk"} dari keranjang`}
-                                                    className="w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950/50 disabled:opacity-50 ml-1"
-                                                >
-                                                    <IconTrash size={14} />
-                                                </button>
-                                            </div>
-                                            <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 w-16 text-right tabular-nums">
-                                                {formatPrice(
-                                                    effectiveLineTotal
-                                                )}
-                                            </p>
                                         </div>
                                             );
                                         })()
@@ -1057,6 +1068,9 @@ export default function Index({
                                     />
                                     <p className="text-sm text-slate-400">
                                         Keranjang kosong
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-400">
+                                        Pilih produk atau scan barcode
                                     </p>
                                 </div>
                             )}
@@ -1074,8 +1088,9 @@ export default function Index({
                                         <button
                                             key={method.value}
                                             type="button"
+                                            aria-pressed={paymentMethod === method.value}
                                             onClick={() => setPaymentMethod(method.value)}
-                                            className={`p-3 rounded-xl border-2 transition-all flex items-center gap-2 ${
+                                            className={`p-2.5 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 text-center ${
                                                 paymentMethod === method.value
                                                     ? "border-primary-500 bg-primary-50 dark:bg-primary-950/30"
                                                     : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
@@ -1085,7 +1100,7 @@ export default function Index({
                                                 className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                                                     paymentMethod ===
                                                         method.value
-                                                        ? "bg-primary-500 text-white"
+                                                        ? "bg-primary-500 text-slate-950"
                                                         : "bg-slate-100 dark:bg-slate-800 text-slate-500"
                                                 }`}
                                             >
@@ -1097,9 +1112,9 @@ export default function Index({
                                                     <IconCreditCard size={16} />
                                                 )}
                                             </div>
-                                            <div className="text-left">
+                                            <div>
                                                 <p
-                                                    className={`text-sm font-semibold ${
+                                                    className={`text-xs font-semibold ${
                                                         paymentMethod ===
                                                         method.value
                                                             ? "text-primary-700 dark:text-primary-300"
@@ -1120,24 +1135,45 @@ export default function Index({
                                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
                                         Nominal Cepat
                                     </label>
-                                    <div className="grid grid-cols-4 gap-2">
+                                    <div className="grid grid-cols-5 gap-2">
+                                        <button
+                                            type="button"
+                                            aria-label="Uang pas"
+                                            disabled={payable <= 0}
+                                            onClick={() =>
+                                                setCashInput(
+                                                    String(Math.ceil(payable))
+                                                )
+                                            }
+                                            className={`py-2.5 px-1 rounded-lg text-xs font-semibold tabular-nums transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                                                payable > 0 &&
+                                                Number(cashInput) ===
+                                                    Math.ceil(payable)
+                                                    ? "bg-primary-500 text-slate-950"
+                                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                            }`}
+                                        >
+                                            Pas
+                                        </button>
                                         {[10000, 20000, 50000, 100000].map(
                                             (amt) => (
                                                 <button
                                                     key={amt}
+                                                    type="button"
+                                                    aria-label={formatPrice(amt)}
                                                     onClick={() =>
                                                         setCashInput(
                                                             String(amt)
                                                         )
                                                     }
-                                                    className={`py-2 px-1 rounded-lg text-xs font-semibold transition-all ${
+                                                    className={`py-2.5 px-1 rounded-lg text-xs font-semibold tabular-nums transition-all ${
                                                         Number(cashInput) ===
                                                         amt
-                                                            ? "bg-primary-500 text-white"
-                                                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+                                                            ? "bg-primary-500 text-slate-950"
+                                                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                                                     }`}
                                                 >
-                                                    {formatPrice(amt)}
+                                                    {`${amt / 1000}rb`}
                                                 </button>
                                             )
                                         )}
@@ -1376,7 +1412,7 @@ export default function Index({
                         {voucherDiscount > 0 && (
                             <div className="flex justify-between items-center mb-2 text-sm">
                                 <span className="text-slate-500">Voucher</span>
-                                <span className="text-primary-600">
+                                <span className="text-primary-700 dark:text-primary-400">
                                     -{formatPrice(voucherDiscount)}
                                 </span>
                             </div>
@@ -1386,7 +1422,7 @@ export default function Index({
                                 <span className="text-slate-500">
                                     Redeem Poin
                                 </span>
-                                <span className="text-primary-600">
+                                <span className="text-primary-700 dark:text-primary-400">
                                     -{formatPrice(loyaltyDiscount)}
                                 </span>
                             </div>
@@ -1413,7 +1449,7 @@ export default function Index({
                             <span className="font-semibold text-slate-800 dark:text-white">
                                 Total
                             </span>
-                            <span className="text-xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                            <span className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
                                 {formatPrice(payable)}
                             </span>
                         </div>
@@ -1449,7 +1485,7 @@ export default function Index({
                                     && !isLoadingPricing
                                     && addingProductIds.length === 0
                                     && isOnline
-                                    ? "bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white shadow-lg shadow-primary-500/30"
+                                    ? "bg-primary-500 hover:bg-primary-400 text-slate-950 shadow-sm"
                                     : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                             }`}
                         >
@@ -1459,7 +1495,7 @@ export default function Index({
                                     Menunggu Koneksi
                                 </>
                             ) : isSubmitting || isLoadingPricing ? (
-                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                <div className="w-5 h-5 border-2 border-slate-950/20 border-t-slate-950 rounded-full animate-spin" />
                             ) : (
                                 <>
                                     <IconReceipt size={18} />
@@ -1526,8 +1562,9 @@ export default function Index({
                             ))}
                         </div>
                         <button
+                            type="button"
                             onClick={() => setShowShortcuts(false)}
-                            className="mt-6 w-full py-2.5 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-medium"
+                            className="mt-6 w-full py-2.5 bg-primary-500 hover:bg-primary-400 text-slate-950 rounded-xl font-medium"
                         >
                             Tutup
                         </button>

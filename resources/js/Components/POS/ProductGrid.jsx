@@ -1,5 +1,6 @@
 import React from "react";
 import {
+    IconSearch,
     IconShoppingBag,
 } from "@tabler/icons-react";
 import ProductVisual from "@/Components/POS/ProductVisual";
@@ -29,6 +30,7 @@ function ProductCard({ product, onAddToCart, isAdding }) {
             type="button"
             onClick={() => hasStock && onAddToCart(product)}
             disabled={!hasStock || isAdding}
+            aria-busy={isAdding}
             aria-label={`${productTitle} - ${formatPrice(displayPrice)}${!hasStock ? " (Habis)" : ""}`}
             className={`
                 group relative flex flex-col bg-white dark:bg-slate-900
@@ -39,6 +41,7 @@ function ProductCard({ product, onAddToCart, isAdding }) {
                         ? "hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                         : "opacity-60 cursor-not-allowed"
                 }
+                ${isAdding ? "opacity-70" : ""}
             `}
         >
             {/* Modern product visual: intentionally independent of product photos */}
@@ -75,19 +78,15 @@ function ProductCard({ product, onAddToCart, isAdding }) {
                         </span>
                     </div>
                 )}
-
-                {/* Hover Add Indicator (centered on image) */}
-                {hasStock && (
-                    <div className="absolute inset-0 bg-primary-500/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none flex items-center justify-center">
-                        <div className="bg-primary-500 text-white px-4 py-2 rounded-full text-sm font-semibold shadow-lg">
-                            + Tambah
-                        </div>
-                    </div>
-                )}
             </div>
 
             {/* Only the active price is shown below the product name */}
-            <div className="flex min-h-[56px] items-center justify-center p-3">
+            <div className="flex min-h-[56px] flex-col items-center justify-center p-3">
+                {showPromo && (
+                    <span className="text-xs text-slate-400 line-through tabular-nums">
+                        {formatPrice(basePrice)}
+                    </span>
+                )}
                 <p className="text-base font-bold text-slate-950 dark:text-white tabular-nums">
                     {formatPrice(displayPrice)}
                 </p>
@@ -101,13 +100,15 @@ function ProductCard({ product, onAddToCart, isAdding }) {
 function CategoryTab({ category, isActive, onClick }) {
     return (
         <button
+            type="button"
+            aria-pressed={isActive}
             onClick={onClick}
             className={`
                 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap
                 transition-all duration-200 min-h-touch
                 ${
                     isActive
-                        ? "bg-primary-500 text-white shadow-md shadow-primary-500/30"
+                        ? "bg-primary-500 text-slate-950 shadow-sm"
                         : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
                 }
             `}
@@ -128,6 +129,10 @@ function SearchInput({
 }) {
     return (
         <div className="relative">
+            <IconSearch
+                size={20}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
             <input
                 ref={inputRef}
                 type="text"
@@ -138,20 +143,18 @@ function SearchInput({
                     placeholder ||
                     "Cari produk atau scan barcode... (/ untuk fokus)"
                 }
-                className="w-full h-12 pl-4 pr-12 rounded-xl border border-slate-200 dark:border-slate-700
+                className="w-full h-12 pl-11 pr-12 rounded-xl border border-slate-200 dark:border-slate-700
                     bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200
                     placeholder-slate-400 dark:placeholder-slate-500
                     focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 dark:focus:border-primary-500
                     transition-all text-base"
                 disabled={isSearching}
             />
-            <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                {isSearching ? (
+            {isSearching && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
                     <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-                ) : (
-                    <IconShoppingBag size={20} className="text-slate-400" />
-                )}
-            </div>
+                </div>
+            )}
         </div>
     );
 }

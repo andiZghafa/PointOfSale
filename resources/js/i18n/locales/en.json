@@ -277,6 +277,7 @@
             "todayProfit": "Today's Profit",
             "todayProfitDesc": "Net profit today",
             "monthlyTarget": "Monthly Target",
+            "setTarget": "Set a monthly target",
             "todayTransactions": "Today's Transactions",
             "transactionsDesc": "Completed transactions",
             "totalCustomers": "Total Customers"

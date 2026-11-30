@@ -30,6 +30,12 @@ const formatCurrency = (value = 0) =>
         minimumFractionDigits: 0,
     }).format(value);
 
+const formatCompact = (value = 0) =>
+    new Intl.NumberFormat("id-ID", {
+        notation: "compact",
+        maximumFractionDigits: 1,
+    }).format(value);
+
 // Stat Card Component
 function StatCard({
     title,
@@ -44,10 +50,10 @@ function StatCard({
 
     return (
         <div
-            className={`relative overflow-hidden rounded-2xl p-5 transition-all ${
+            className={`relative overflow-hidden rounded-2xl p-5 ${
                 isFeatured
                     ? "bg-[#0d253d] dark:bg-slate-900 text-white border border-slate-800 shadow-sm"
-                    : "bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700"
+                    : "bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200/80 dark:border-slate-800 shadow-sm"
             }`}
         >
             {isFeatured && (
@@ -125,11 +131,12 @@ function StatCard({
 
 // Target Progress Card Component
 function TargetCard({ title, current, target, icon: Icon }) {
+    const { t } = useTranslation();
     const percentage = target > 0 ? Math.min((current / target) * 100, 100) : 0;
     const isAchieved = percentage >= 100;
 
     return (
-        <div className="relative overflow-hidden rounded-2xl p-5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200/80 dark:border-slate-800 shadow-sm transition-all hover:border-slate-300 dark:hover:border-slate-700">
+        <div className="relative overflow-hidden rounded-2xl p-5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200/80 dark:border-slate-800 shadow-sm">
             {/* Background Pattern */}
             <div className="pointer-events-none absolute top-0 right-0 w-32 h-32 opacity-[0.04] dark:opacity-[0.06] text-slate-900 dark:text-white">
                 <Icon
@@ -141,7 +148,7 @@ function TargetCard({ title, current, target, icon: Icon }) {
 
             <div className="relative z-10">
                 <div className="flex items-center gap-2.5 mb-3">
-                    <div className="p-2.5 rounded-xl bg-indigo-50 text-[#533afd] ring-1 ring-indigo-500/20 dark:bg-indigo-950/60 dark:text-indigo-400">
+                    <div className="p-2.5 rounded-xl bg-primary-50 text-primary-700 ring-1 ring-primary-500/20 dark:bg-primary-950/60 dark:text-primary-400">
                         <Icon size={20} strokeWidth={1.75} />
                     </div>
                     <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
@@ -159,15 +166,24 @@ function TargetCard({ title, current, target, icon: Icon }) {
                         className={`h-full rounded-full transition-all duration-500 ${
                             isAchieved
                                 ? "bg-emerald-500"
-                                : "bg-[#533afd] dark:bg-indigo-500"
+                                : "bg-primary-500"
                         }`}
                         style={{ width: `${percentage}%` }}
                     />
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {formatCurrency(current)} / {formatCurrency(target)}
-                </p>
+                {target > 0 ? (
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formatCurrency(current)} / {formatCurrency(target)}
+                    </p>
+                ) : (
+                    <Link
+                        href={route("settings.target")}
+                        className="mt-2 inline-flex text-xs font-semibold text-primary-700 hover:underline dark:text-primary-400"
+                    >
+                        {t("dashboard.stats.setTarget")}
+                    </Link>
+                )}
             </div>
         </div>
     );
@@ -176,7 +192,7 @@ function TargetCard({ title, current, target, icon: Icon }) {
 // Info Card Component
 function InfoCard({ title, value, subtitle, icon: Icon }) {
     return (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 transition-all hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
             <div className="flex items-center justify-between">
                 <div>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -284,8 +300,8 @@ export default function Dashboard({
 
         const ctx = chartRef.current.getContext("2d");
         const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-        gradient.addColorStop(0, "rgba(99, 102, 241, 0.3)");
-        gradient.addColorStop(1, "rgba(99, 102, 241, 0.01)");
+        gradient.addColorStop(0, "rgba(159, 187, 60, 0.28)");
+        gradient.addColorStop(1, "rgba(159, 187, 60, 0.02)");
 
         chartInstance.current = new Chart(chartRef.current, {
             type: "line",
@@ -295,14 +311,14 @@ export default function Dashboard({
                     {
                         label: revenueLabel,
                         data: totals,
-                        borderColor: "#6366f1",
+                        borderColor: "#9fbb3c",
                         backgroundColor: gradient,
-                        borderWidth: 3,
+                        borderWidth: 2,
                         fill: true,
                         tension: 0.4,
                         pointRadius: 0,
                         pointHoverRadius: 6,
-                        pointHoverBackgroundColor: "#6366f1",
+                        pointHoverBackgroundColor: "#9fbb3c",
                         pointHoverBorderColor: "#fff",
                         pointHoverBorderWidth: 2,
                     },
@@ -333,7 +349,7 @@ export default function Dashboard({
                     y: {
                         beginAtZero: true,
                         ticks: {
-                            callback: (value) => formatCurrency(value),
+                            callback: (value) => formatCompact(value),
                             color: "#94a3b8",
                             font: { size: 11 },
                         },
@@ -452,8 +468,8 @@ export default function Dashboard({
                     )}
                 </ListCard>
 
-                {/* 5-Column Bottom Widgets */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
+                {/* Bottom Widgets */}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     <ListCard
                         title={t("dashboard.cards.activeShifts")}
                         subtitle={t("dashboard.cards.activeShiftsSub")}
@@ -468,15 +484,15 @@ export default function Dashboard({
                                         className="py-3 first:pt-0 last:pb-0"
                                     >
                                         <div className="flex items-center justify-between gap-3">
-                                            <div>
-                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
                                                     {shift.user?.name || "-"}
                                                 </p>
                                                 <p className="text-xs text-slate-500 dark:text-slate-400">
                                                     {shift.transactions_count} {t("dashboard.cards.transactionsLower")}
                                                 </p>
                                             </div>
-                                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                            <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
                                                 {formatCurrency(shift.expected_cash)}
                                             </span>
                                         </div>
@@ -500,11 +516,11 @@ export default function Dashboard({
                                         key={index}
                                         className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                     >
-                                        <div className="flex items-start gap-3">
-                                            <span className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400 text-sm font-semibold flex items-center justify-center">
+                                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                                            <span className="w-7 h-7 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400 text-sm font-semibold flex items-center justify-center">
                                                 {index + 1}
                                             </span>
-                                            <div className="space-y-1">
+                                            <div className="space-y-1 min-w-0 flex-1">
                                                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
                                                     {product.name}
                                                 </p>
@@ -513,7 +529,7 @@ export default function Dashboard({
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="text-right">
+                                        <div className="text-right shrink-0">
                                             <p className="text-base font-semibold text-primary-700 dark:text-primary-400 leading-tight tabular-nums">
                                                 {product.qty}x
                                             </p>
@@ -539,17 +555,17 @@ export default function Dashboard({
                                 {slowMovingProducts.map((product, index) => (
                                     <li
                                         key={index}
-                                        className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
+                                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <span className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm font-semibold flex items-center justify-center">
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                            <span className="w-7 h-7 shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm font-semibold flex items-center justify-center">
                                                 {index + 1}
                                             </span>
-                                            <span className="text-sm text-slate-700 dark:text-slate-300 truncate max-w-[120px]">
+                                            <span className="text-sm text-slate-700 dark:text-slate-300 min-w-0 flex-1 truncate">
                                                 {product.name}
                                             </span>
                                         </div>
-                                        <span className="text-xs text-warning-500 font-semibold">
+                                        <span className="shrink-0 text-xs text-warning-700 dark:text-warning-400 font-semibold tabular-nums">
                                             {product.stock} pcs
                                         </span>
                                     </li>
@@ -572,17 +588,17 @@ export default function Dashboard({
                                     .map((customer, index) => (
                                         <li
                                             key={index}
-                                            className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
+                                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                         >
-                                            <div className="flex items-center gap-3">
-                                                <span className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm font-semibold flex items-center justify-center">
+                                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                <span className="w-7 h-7 shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm font-semibold flex items-center justify-center">
                                                     {index + 1}
                                                 </span>
-                                                <span className="text-sm text-slate-700 dark:text-slate-300">
+                                                <span className="text-sm text-slate-700 dark:text-slate-300 min-w-0 flex-1 truncate">
                                                     {customer.name}
                                                 </span>
                                             </div>
-                                            <span className="text-xs text-slate-500 font-semibold">
+                                            <span className="shrink-0 text-xs text-slate-500 font-semibold tabular-nums">
                                                 {customer.orders}x
                                             </span>
                                         </li>
@@ -603,21 +619,21 @@ export default function Dashboard({
                                 {topLocations.map((loc, index) => (
                                     <li
                                         key={index}
-                                        className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
+                                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <span className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-600 dark:text-primary-400 text-sm font-semibold flex items-center justify-center">
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                            <span className="w-7 h-7 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400 text-sm font-semibold flex items-center justify-center">
                                                 {index + 1}
                                             </span>
-                                            <span className="text-sm text-slate-700 dark:text-slate-300 truncate max-w-[120px]">
+                                            <span className="text-sm text-slate-700 dark:text-slate-300 min-w-0 flex-1 truncate">
                                                 {loc.name}
                                             </span>
                                         </div>
-                                        <span className="text-xs text-slate-500 font-semibold">
+                                        <span className="shrink-0 text-xs text-slate-500 font-semibold tabular-nums">
                                             {loc.orders}x
-                                            </span>
-                                        </li>
-                                    ))}
+                                        </span>
+                                    </li>
+                                ))}
                             </ul>
                         )}
                     </ListCard>
@@ -666,17 +682,12 @@ export default function Dashboard({
                             {lowStockProducts.map((product, index) => (
                                 <div
                                     key={index}
-                                    className="flex items-center justify-between p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-800"
+                                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-800"
                                 >
-                                    <div className="flex items-center gap-3">
-                                        <span className="w-7 h-7 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 text-sm font-semibold flex items-center justify-center">
-                                            {index + 1}
-                                        </span>
-                                        <span className="text-sm font-semibold text-rose-800 dark:text-rose-200 truncate max-w-[140px]">
-                                            {product.name}
-                                        </span>
-                                    </div>
-                                    <span className="text-xs font-semibold text-rose-700 dark:text-rose-200 tabular-nums">
+                                    <span className="text-sm font-semibold text-rose-800 dark:text-rose-200 min-w-0 flex-1 truncate">
+                                        {product.name}
+                                    </span>
+                                    <span className="shrink-0 text-xs font-semibold text-rose-700 dark:text-rose-200 tabular-nums">
                                         {product.stock} pcs
                                     </span>
                                 </div>
